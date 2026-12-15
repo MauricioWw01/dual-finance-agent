@@ -59,3 +59,8 @@ nav .tagline { color:var(--muted); font-weight:400; font-size:.8rem; }
 .login-screen .login input:focus { outline:2px solid #28d9a0; outline-offset:1px; }
 .login-screen .login button { background:#28d9a0; border-color:#28d9a0; color:#0b1220; font-weight:600; }
 .login-screen .login .err { color:#ff9b8f; }
+.bar.ok > i { background:var(--good); } .bar.warn > i { background:#b54708; } .bar.over > i { background:var(--bad); }
+.bstate { margin:.5rem 0 .3rem; font-weight:600; font-size:.9rem; }
+.bstate.ok { color:var(--good); } .bstate.warn { color:#b54708; } .bstate.over { color:var(--bad); }
+.alert { border-left:4px solid #b54708; }
+.alert.over { border-left-color:var(--bad); }

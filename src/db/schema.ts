@@ -71,3 +71,15 @@ export const users = pgTable("users", {
   active: boolean("active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [uniqueIndex("users_username_lower_uq").on(sql`lower(${t.username})`)]);
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").notNull().references(() => users.id),
+    scope: text("scope").$type<Scope>().notNull(),
+    categoryId: integer("category_id").notNull().references(() => categories.id),
+    limitCents: integer("limit_cents").notNull(), // limite mensal (vale para todos os meses)
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("budgets_user_scope_category_uq").on(t.userId, t.scope, t.categoryId)],
+);
