@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { addGoal, addProLabore, addTransaction, login, updateTransaction } from "@/app/actions";
+import { saveBudget } from "@/app/budget-actions";
 import { changeOwnPassword, createUser, resetPassword, setWatermark } from "@/app/user-actions";
 
 type A = (prev: string | null, form: FormData) => Promise<string | null>;
@@ -110,6 +111,16 @@ export function WatermarkForm({ userId }: { userId: number }) {
     <Wrap action={setWatermark} label="Enviar marca d'água">
       <input type="hidden" name="userId" value={userId} />
       <label>Imagem (PNG, JPG ou WebP, até 512 KB)<input name="file" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
+    </Wrap>
+  );
+}
+export function BudgetForm({ categories }: { categories: string[] }) {
+  return (
+    <Wrap action={saveBudget} label="Salvar orçamento">
+      <label>Conta<select name="scope"><option value="PF">Pessoal (PF)</option><option value="PJ">Empresa (PJ)</option></select></label>
+      <label>Categoria<input name="category" required maxLength={60} list="exp-cats" placeholder="ex.: Alimentação" /></label>
+      <datalist id="exp-cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+      <label>Limite mensal (R$)<input name="limit" inputMode="decimal" required placeholder="0,00" /></label>
     </Wrap>
   );
 }
