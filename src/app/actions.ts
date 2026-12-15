@@ -8,7 +8,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { goals, proLabore, transactions, users, scopeValues, kindValues } from "@/db/schema";
 import { COOKIE, createToken, safeEqual } from "@/lib/session";
-import { parseMoneyToCents, suggestCategory } from "@/lib/categorize";
+import { parseMoneyAllowZero, parseMoneyToCents, suggestCategory } from "@/lib/categorize";
 import { categoryId } from "@/lib/data";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { requireUser } from "@/lib/auth";
@@ -100,8 +100,39 @@ export async function updateTransaction(_: string | null, form: FormData): Promi
 export async function deleteTransaction(form: FormData) {
   const me = await requireUser();
   const id = Number(form.get("id"));
-  if (Number.isInteger(id)) await getDb().delete(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id)));
+  if (!Number.isInteger(id)) return;
+  const db = getDb();
+  const [tx] = await db.select({ pl: transactions.proLaboreId }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
+  if (!tx) return;
+  if (tx.pl) {
+    // Pró-labore é um par (saída PJ + entrada PF): excluir um lado exclui o par e o registro do pró-labore.
+    await db.batch([
+      db.delete(transactions).where(and(eq(transactions.proLaboreId, tx.pl), eq(transactions.userId, me.id))),
+      db.delete(proLabore).where(and(eq(proLabore.id, tx.pl), eq(proLabore.userId, me.id))),
+    ]);
+  } else {
+    await db.delete(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id)));
+  }
   revalidatePath("/", "layout");
+}
+
+/** Edita um pró-labore (valor e data): atualiza os dois lados do par e o registro do pró-labore. */
+export async function updateProLabore(_: string | null, form: FormData): Promise<string | null> {
+  const me = await requireUser();
+  const id = Number(form.get("id"));
+  const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
+  const date = String(form.get("date") ?? "");
+  if (!Number.isInteger(id) || !cents || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Informe valor e data válidos.";
+  const db = getDb();
+  const [tx] = await db.select({ pl: transactions.proLaboreId }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
+  if (!tx?.pl) return "Pró-labore não encontrado.";
+  const month = date.slice(0, 7);
+  await db.batch([
+    db.update(proLabore).set({ month, amountCents: cents }).where(and(eq(proLabore.id, tx.pl), eq(proLabore.userId, me.id))),
+    db.update(transactions).set({ amountCents: cents, date, description: `Pró-labore ${month}` }).where(and(eq(transactions.proLaboreId, tx.pl), eq(transactions.userId, me.id))),
+  ]);
+  revalidatePath("/", "layout");
+  redirect("/transacoes");
 }
 
 /** Pró-labore: saída na PJ + entrada equivalente na PF, vinculadas. */
@@ -146,6 +177,20 @@ export async function contributeGoal(form: FormData) {
     await getDb().update(goals).set({ savedCents: sql`${goals.savedCents} + ${cents}` }).where(and(eq(goals.id, id), eq(goals.userId, me.id)));
   }
   revalidatePath("/metas");
+}
+
+/** Edita uma meta: nome, alvo e valor guardado (permite corrigir ou retirar aportes). */
+export async function updateGoal(_: string | null, form: FormData): Promise<string | null> {
+  const me = await requireUser();
+  const id = Number(form.get("id"));
+  const name = String(form.get("name") ?? "").trim();
+  const target = parseMoneyToCents(String(form.get("target") ?? ""));
+  const saved = parseMoneyAllowZero(String(form.get("saved") ?? ""));
+  if (!Number.isInteger(id) || !name || name.length > 80 || !target || saved === null) return "Dados inválidos. Confira nome, alvo e valor guardado.";
+  const rows = await getDb().update(goals).set({ name, targetCents: target, savedCents: saved }).where(and(eq(goals.id, id), eq(goals.userId, me.id))).returning({ id: goals.id });
+  if (rows.length === 0) return "Meta não encontrada.";
+  revalidatePath("/metas");
+  redirect("/metas");
 }
 
 export async function deleteGoal(form: FormData) {

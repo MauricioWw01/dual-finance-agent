@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { GoalForm } from "@/components/forms";
 import { formatBRL } from "@/lib/categorize";
@@ -28,7 +29,10 @@ export default async function Metas() {
               <input name="amount" inputMode="decimal" placeholder="Aporte (R$)" required />
               <button>Aportar</button>
             </form>
-            <form action={deleteGoal}><input type="hidden" name="id" value={g.id} /><button className="link">Excluir meta</button></form>
+            <div style={{ margin: ".4rem 0 0" }}>
+              <Link href={`/metas/${g.id}/editar`}>Editar meta</Link>
+              <form action={deleteGoal} style={{ display: "inline" }}><input type="hidden" name="id" value={g.id} /><button className="link">Excluir meta</button></form>
+            </div>
           </section>
         );
       })}

@@ -42,6 +42,14 @@ export function parseMoneyToCents(input: string): number | null {
   return Math.round(n * 100);
 }
 
+/** Como parseMoneyToCents, mas aceita zero (ex.: zerar o valor guardado de uma meta). Vazio ou negativo = null. */
+export function parseMoneyAllowZero(input: string): number | null {
+  const s = input.trim().replace(/[R$\s]/g, "");
+  if (!s) return null;
+  if (/^0+([.,]0*)?$/.test(s)) return 0;
+  return parseMoneyToCents(s);
+}
+
 export function formatBRL(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }

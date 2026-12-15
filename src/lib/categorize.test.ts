@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { formatBRL, parseMoneyToCents, suggestCategory } from "./categorize";
+import { formatBRL, parseMoneyAllowZero, parseMoneyToCents, suggestCategory } from "./categorize";
+
+describe("parseMoneyAllowZero", () => {
+  it("aceita zero em várias formas", () => {
+    expect(parseMoneyAllowZero("0")).toBe(0);
+    expect(parseMoneyAllowZero("0,00")).toBe(0);
+    expect(parseMoneyAllowZero("R$ 0.00")).toBe(0);
+  });
+  it("valores positivos como o parser normal", () => expect(parseMoneyAllowZero("1.250,90")).toBe(125090));
+  it("vazio, negativo e lixo são inválidos", () => {
+    expect(parseMoneyAllowZero("")).toBeNull();
+    expect(parseMoneyAllowZero("-5")).toBeNull();
+    expect(parseMoneyAllowZero("abc")).toBeNull();
+  });
+});
 
 describe("suggestCategory", () => {
   it("categoriza despesas PF", () => {
