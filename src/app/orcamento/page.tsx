@@ -5,6 +5,7 @@ import { budgetProgress } from "@/lib/budget";
 import { currentMonth, monthLabel } from "@/lib/charts";
 import { BudgetForm } from "@/components/forms";
 import { deleteBudget } from "../budget-actions";
+import { getView } from "@/lib/view-server";
 
 export const dynamic = "force-dynamic";
 
@@ -16,13 +17,15 @@ export default async function Orcamento({ searchParams }: { searchParams: Promis
   const raw = Array.isArray(sp.mes) ? sp.mes[0] : sp.mes;
   const now = currentMonth();
   const mes = raw && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : now;
-  const [rows, names] = await Promise.all([budgetStatus(me.id, mes), listExpenseCategoryNames()]);
+  const scope = await getView(me.useMode);
+  const [all, names] = await Promise.all([budgetStatus(me.id, mes), listExpenseCategoryNames()]);
+  const rows = all.filter((b) => !scope || b.scope === scope);
 
   return (
     <>
       <h1>Orçamento por categoria</h1>
       <p className="muted">Defina um limite mensal para uma categoria de despesa. O limite vale para todos os meses; o gasto é o de {monthLabel(mes)}.</p>
-      <section className="card"><h2>Novo limite</h2><BudgetForm categories={names} /></section>
+      <section className="card"><h2>Novo limite</h2><BudgetForm categories={names} scope={scope} /></section>
 
       <section className="card">
         <form method="get" className="row">

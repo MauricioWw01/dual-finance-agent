@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { users, roleValues } from "@/db/schema";
+import { users, roleValues, type UseMode } from "@/db/schema";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { userIdsWithData } from "@/lib/data";
 import { MAX_WATERMARK_BYTES, detectImage } from "@/lib/image";
+import { useModeValues } from "@/lib/view";
 import { MAX_PASSWORD, MIN_PASSWORD, hashPassword, verifyPassword } from "@/lib/password";
 
 const USERNAME = /^(?=.{3,32}$)[A-Za-z0-9._@-]+( [A-Za-z0-9._@-]+)*$/;
@@ -38,11 +39,13 @@ export async function createUser(_: string | null, form: FormData): Promise<stri
   if (!name || name.length > 80) return "Informe o nome.";
   if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) return tooShort;
   if (!(roleValues as readonly string[]).includes(role)) return "Perfil inválido.";
+  const mode = String(form.get("mode") ?? "both");
+  if (!(useModeValues as readonly string[]).includes(mode)) return "Modo de uso inválido.";
   const logo = await readLogo(form);
   if (typeof logo === "string") return logo;
   const [exists] = await getDb().select({ id: users.id }).from(users).where(sql`lower(${users.username}) = lower(${username})`).limit(1);
   if (exists) return "Esse usuário já existe.";
-  await getDb().insert(users).values({ username, name, passwordHash: hashPassword(password), role: role as "admin" | "user", ...(logo ? { watermarkData: logo.data, watermarkMime: logo.mime, watermarkVersion: 1 } : {}) });
+  await getDb().insert(users).values({ username, name, passwordHash: hashPassword(password), role: role as "admin" | "user", useMode: mode as UseMode, ...(logo ? { watermarkData: logo.data, watermarkMime: logo.mime, watermarkVersion: 1 } : {}) });
   revalidatePath("/usuarios");
   return null;
 }
@@ -131,4 +134,13 @@ export async function removeWatermark(form: FormData) {
     .set({ watermarkData: null, watermarkMime: null, watermarkVersion: sql`${users.watermarkVersion} + 1` })
     .where(eq(users.id, target));
   revalidatePath("/", "layout");
+}
+/** O próprio usuário escolhe se controla só o pessoal, só a empresa ou os dois. */
+export async function setUseMode(_: string | null, form: FormData): Promise<string | null> {
+  const me = await requireUser();
+  const mode = String(form.get("mode") ?? "");
+  if (!(useModeValues as readonly string[]).includes(mode)) return "Modo de uso inválido.";
+  await getDb().update(users).set({ useMode: mode as UseMode }).where(eq(users.id, me.id));
+  revalidatePath("/", "layout");
+  return "ok";
 }

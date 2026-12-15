@@ -11,7 +11,7 @@ export const getCurrentUser = cache(async () => {
   const uid = await verifyToken((await cookies()).get(COOKIE)?.value, process.env.SESSION_SECRET);
   if (uid === null) return null;
   const [u] = await getDb()
-    .select({ id: users.id, username: users.username, name: users.name, role: users.role, hasWatermark: sql<boolean>`${users.watermarkData} is not null`, watermarkVersion: users.watermarkVersion })
+    .select({ id: users.id, username: users.username, name: users.name, role: users.role, useMode: users.useMode, hasWatermark: sql<boolean>`${users.watermarkData} is not null`, watermarkVersion: users.watermarkVersion })
     .from(users)
     .where(and(eq(users.id, uid), eq(users.active, true)))
     .limit(1);

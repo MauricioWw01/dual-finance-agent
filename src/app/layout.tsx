@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { logout } from "./actions";
+import { setView } from "./view-actions";
+import { getView } from "@/lib/view-server";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,6 +13,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser().catch(() => null);
+  const view = user ? (await getView(user.useMode)) ?? "ALL" : "ALL";
   return (
     <html lang="pt-BR">
       <body>
@@ -20,12 +23,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <strong>MPilot</strong>
             <span className="tagline">Seu aplicativo de agente financeiro inteligente</span>
           </Link>
+          {user && user.useMode === "both" && (
+            <form action={setView} className="viewswitch" role="group" aria-label="Contas em exibição">
+              {([["ALL", "Tudo"], ["PF", "Pessoal"], ["PJ", "Empresa"]] as const).map(([v, label]) => (
+                <button key={v} name="view" value={v} aria-pressed={view === v} className={view === v ? "on" : ""}>{label}</button>
+              ))}
+            </form>
+          )}
           {user && (
             <>
               <Link href="/">Visão geral</Link>
               <Link href="/transacoes">Transações</Link>
               <Link href="/importar">Importar</Link>
-              <Link href="/prolabore">Pró-labore</Link>
+              {user.useMode === "both" && <Link href="/prolabore">Pró-labore</Link>}
               <Link href="/orcamento">Orçamento</Link>
               <Link href="/metas">Metas</Link>
               {user.role === "admin" && <Link href="/usuarios">Usuários</Link>}

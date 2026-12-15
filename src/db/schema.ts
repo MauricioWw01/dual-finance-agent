@@ -57,6 +57,8 @@ export const proLabore = pgTable("pro_labore", {
 });
 
 export const roleValues = ["admin", "user"] as const;
+export const useModeValues = ["both", "pf", "pj"] as const;
+export type UseMode = (typeof useModeValues)[number];
 export type Role = (typeof roleValues)[number];
 
 export const users = pgTable("users", {
@@ -68,6 +70,7 @@ export const users = pgTable("users", {
   watermarkMime: text("watermark_mime"),
   watermarkVersion: integer("watermark_version").default(0).notNull(),
   role: text("role").$type<Role>().default("user").notNull(),
+  useMode: text("use_mode").$type<UseMode>().default("both").notNull(), // o que o cliente controla: pf, pj ou both
   active: boolean("active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [uniqueIndex("users_username_lower_uq").on(sql`lower(${t.username})`)]);

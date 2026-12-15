@@ -5,12 +5,15 @@ import { formatBRL } from "@/lib/categorize";
 import { filteredTotals, listCategoryNames, listTransactions } from "@/lib/data";
 import { PAGE_SIZE, parseFilters, toQuery } from "@/lib/filters";
 import { deleteTransaction } from "../actions";
+import { getView } from "@/lib/view-server";
 
 export const dynamic = "force-dynamic";
 
 export default async function Transacoes({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireUser();
+  const scope = await getView(me.useMode);
   const f = parseFilters(await searchParams);
+  if (scope) f.scope = scope; // quem vê uma conta só nunca lista a outra
   const { page, ...where } = f;
   const [rows, totals, categories] = await Promise.all([
     listTransactions({ userId: me.id, ...where, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
@@ -18,18 +21,18 @@ export default async function Transacoes({ searchParams }: { searchParams: Promi
     listCategoryNames(),
   ]);
   const pages = Math.max(1, Math.ceil(totals.count / PAGE_SIZE));
-  const filtered = Boolean(f.scope || f.kind || f.category || f.q || f.from || f.to);
+  const filtered = Boolean((!scope && f.scope) || f.kind || f.category || f.q || f.from || f.to);
 
   return (
     <>
       <h1>Transações</h1>
-      <section className="card"><TransactionForm /></section>
+      <section className="card"><TransactionForm scope={scope} /></section>
 
       <section className="card">
         <h2>Filtrar e buscar</h2>
         <form method="get" className="row">
           <label>Busca<input name="q" defaultValue={f.q} placeholder="descrição" maxLength={100} /></label>
-          <label>Conta<select name="scope" defaultValue={f.scope ?? ""}><option value="">Todas</option><option value="PF">PF</option><option value="PJ">PJ</option></select></label>
+          {!scope && <label>Conta<select name="scope" defaultValue={f.scope ?? ""}><option value="">Todas</option><option value="PF">PF</option><option value="PJ">PJ</option></select></label>}
           <label>Tipo<select name="kind" defaultValue={f.kind ?? ""}><option value="">Todos</option><option value="in">Entradas</option><option value="out">Saídas</option></select></label>
           <label>Categoria<select name="category" defaultValue={f.category ?? ""}><option value="">Todas</option>{categories.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
           <label>De<input name="from" type="date" defaultValue={f.from} /></label>

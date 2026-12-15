@@ -5,6 +5,7 @@ import { budgetProgress } from "@/lib/budget";
 import Link from "next/link";
 import { buildMonthly, currentMonth, lastMonths, monthLabel, topCategories } from "@/lib/charts";
 import { CategoryBars, MonthlyBars } from "@/components/charts";
+import { getView } from "@/lib/view-server";
 
 export const dynamic = "force-dynamic";
 
@@ -23,26 +24,33 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireUser();
+  const scope = await getView(me.useMode); // null = as duas contas
   const sp = await searchParams;
-  const conta = first(sp.conta) === "PF" || first(sp.conta) === "PJ" ? (first(sp.conta) as "PF" | "PJ") : undefined;
+  const contaParam = first(sp.conta) === "PF" || first(sp.conta) === "PJ" ? (first(sp.conta) as "PF" | "PJ") : undefined;
+  const conta = scope ?? contaParam;
+  const showPF = !scope || scope === "PF";
+  const showPJ = !scope || scope === "PJ";
   const now = currentMonth();
   const mesParam = first(sp.mes);
   const mes = mesParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(mesParam) ? mesParam : now;
 
   const [s, cats, budgetRows] = await Promise.all([summary(me.id), expensesByCategory(me.id, mes, conta), budgetStatus(me.id, now)]);
-  const budgetItems = budgetRows.map((b) => ({ ...b, ...budgetProgress(b.spentCents, b.limitCents) }));
+  const budgetItems = budgetRows.filter((b) => !scope || b.scope === scope).map((b) => ({ ...b, ...budgetProgress(b.spentCents, b.limitCents) }));
   const alerts = budgetItems.filter((b) => b.state !== "ok");
   const months = lastMonths(now, 6);
-  const tableMonths = [...new Set(s.monthly.map((m) => m.month))].slice(0, 6);
-  const val = (month: string, scope: string, kind: string) => s.monthly.find((m) => m.month === month && m.scope === scope && m.kind === kind)?.total ?? 0;
+  const tableMonths = [...new Set(s.monthly.filter((m) => !scope || m.scope === scope).map((m) => m.month))].slice(0, 6);
+  const val = (month: string, sc: string, kind: string) => s.monthly.find((m) => m.month === month && m.scope === sc && m.kind === kind)?.total ?? 0;
+  const gridCls = showPF && showPJ ? "grid" : "grid one";
 
   return (
     <>
-      <h1>Visão geral</h1>
-      <p className="muted">Mantenha PF e PJ separadas: o dinheiro da empresa só chega até você como pró-labore.</p>
-      <div className="grid">
-        <Panel title="Pessoal (PF)" cls="pf" t={s.PF} />
-        <Panel title="Empresa (PJ)" cls="pj" t={s.PJ} />
+      <h1>Visão geral{scope === "PF" ? " · Pessoal" : scope === "PJ" ? " · Empresa" : ""}</h1>
+      <p className="muted">
+        {scope === "PF" ? "Suas finanças pessoais." : scope === "PJ" ? "As finanças da empresa." : "Mantenha PF e PJ separadas: o dinheiro da empresa só chega até você como pró-labore."}
+      </p>
+      <div className={gridCls}>
+        {showPF && <Panel title="Pessoal (PF)" cls="pf" t={s.PF} />}
+        {showPJ && <Panel title="Empresa (PJ)" cls="pj" t={s.PJ} />}
       </div>
 
       {budgetItems.length > 0 && (
@@ -69,9 +77,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <section className="card">
         <h2>Entradas × saídas · últimos 6 meses</h2>
         <p className="legend"><span><i style={{ background: "var(--c-in)" }} />Entradas</span><span><i style={{ background: "var(--c-out)" }} />Saídas</span></p>
-        <div className="grid">
-          <MonthlyBars id="pf" title="Pessoal (PF)" data={buildMonthly(s.monthly, months, "PF")} />
-          <MonthlyBars id="pj" title="Empresa (PJ)" data={buildMonthly(s.monthly, months, "PJ")} />
+        <div className={gridCls}>
+          {showPF && <MonthlyBars id="pf" title="Pessoal (PF)" data={buildMonthly(s.monthly, months, "PF")} />}
+          {showPJ && <MonthlyBars id="pj" title="Empresa (PJ)" data={buildMonthly(s.monthly, months, "PJ")} />}
         </div>
       </section>
 
@@ -79,7 +87,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <h2>Despesas por categoria · {monthLabel(mes)}</h2>
         <form method="get" className="row" style={{ marginBottom: ".8rem" }}>
           <label>Mês<input name="mes" type="month" defaultValue={mes} max={now} /></label>
-          <label>Conta<select name="conta" defaultValue={conta ?? ""}><option value="">PF + PJ</option><option value="PF">PF</option><option value="PJ">PJ</option></select></label>
+          {!scope && <label>Conta<select name="conta" defaultValue={contaParam ?? ""}><option value="">PF + PJ</option><option value="PF">PF</option><option value="PJ">PJ</option></select></label>}
           <button>Atualizar</button>
         </form>
         <CategoryBars data={topCategories(cats, 6)} />
@@ -89,9 +97,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <h2>Fluxo de caixa mensal</h2>
         {tableMonths.length === 0 ? <p className="muted">Nenhuma transação ainda. Adicione em Transações.</p> : (
           <table>
-            <thead><tr><th>Mês</th><th>PF entradas</th><th>PF saídas</th><th>PJ entradas</th><th>PJ saídas</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Mês</th>
+                {showPF && <><th>PF entradas</th><th>PF saídas</th></>}
+                {showPJ && <><th>PJ entradas</th><th>PJ saídas</th></>}
+              </tr>
+            </thead>
             <tbody>{tableMonths.map((m) => (
-              <tr key={m}><td>{m}</td><td>{formatBRL(val(m, "PF", "in"))}</td><td>{formatBRL(val(m, "PF", "out"))}</td><td>{formatBRL(val(m, "PJ", "in"))}</td><td>{formatBRL(val(m, "PJ", "out"))}</td></tr>
+              <tr key={m}>
+                <td>{m}</td>
+                {showPF && <><td>{formatBRL(val(m, "PF", "in"))}</td><td>{formatBRL(val(m, "PF", "out"))}</td></>}
+                {showPJ && <><td>{formatBRL(val(m, "PJ", "in"))}</td><td>{formatBRL(val(m, "PJ", "out"))}</td></>}
+              </tr>
             ))}</tbody>
           </table>
         )}

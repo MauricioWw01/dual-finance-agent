@@ -2,17 +2,19 @@ import { requireUser } from "@/lib/auth";
 import { GoalForm } from "@/components/forms";
 import { formatBRL } from "@/lib/categorize";
 import { listGoals } from "@/lib/data";
+import { getView } from "@/lib/view-server";
 import { contributeGoal, deleteGoal } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function Metas() {
   const me = await requireUser();
-  const rows = await listGoals(me.id);
+  const scope = await getView(me.useMode);
+  const rows = (await listGoals(me.id)).filter((g) => !scope || g.scope === scope);
   return (
     <>
       <h1>Metas</h1>
-      <section className="card"><GoalForm /></section>
+      <section className="card"><GoalForm scope={scope} /></section>
       {rows.length === 0 && <p className="muted">Nenhuma meta criada.</p>}
       {rows.map((g) => {
         const pct = Math.min(100, Math.round((g.savedCents / g.targetCents) * 100));

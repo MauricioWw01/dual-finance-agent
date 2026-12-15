@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { ChangeOwnPasswordForm, WatermarkForm } from "@/components/forms";
+import { ChangeOwnPasswordForm, UseModeForm, WatermarkForm } from "@/components/forms";
 import { removeWatermark } from "../user-actions";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +11,11 @@ export default async function Conta() {
       <h1>Minha conta</h1>
       <p className="muted">{me.name} (@{me.username})</p>
       <section className="card"><h2>Alterar senha</h2><ChangeOwnPasswordForm /></section>
+      <section className="card">
+        <h2>Modo de uso</h2>
+        <p className="muted">Escolha o que você quer controlar. Quem usa só uma conta não vê a outra nem o pró-labore. Nada é apagado: você pode mudar quando quiser.</p>
+        <UseModeForm current={me.useMode} />
+      </section>
       <section className="card">
         <h2>Marca d&apos;água</h2>
         <p className="muted">Aparece discretamente ao fundo de todas as telas. Sem imagem enviada, é usada a marca MPilot.</p>
