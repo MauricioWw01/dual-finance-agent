@@ -49,7 +49,9 @@ export async function login(_: string | null, form: FormData): Promise<string | 
 const DUMMY_HASH = hashPassword("dummy-password-for-timing");
 
 export async function logout() {
-  redirect("/logout");
+  // Apaga o cookie aqui mesmo e vai direto ao login; redirecionar para a rota /logout dentro de uma server action quebrava no navegador.
+  (await cookies()).delete(COOKIE);
+  redirect("/login");
 }
 const txSchema = z.object({
   scope: z.enum(scopeValues),
