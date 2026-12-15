@@ -3,7 +3,7 @@ import type { Kind, Scope } from "@/db/schema";
 export type ParsedRow = { date: string; description: string; amountCents: number; kind: Kind };
 export type PreviewRow = ParsedRow & { category: string; duplicate: boolean };
 export type ParseResult = { rows: ParsedRow[]; skipped: number; error?: string };
-export type PreviewState = { error?: string; rows?: PreviewRow[]; scope?: Scope; skipped?: number; fileName?: string } | null;
+export type PreviewState = { error?: string; rows?: PreviewRow[]; scope?: Scope; skipped?: number; fileName?: string; categories?: string[] } | null;
 export type ImportState = { error?: string; imported?: number } | null;
 
 export const MAX_ROWS = 2000;
@@ -153,3 +153,8 @@ export function parseStatement(text: string): ParseResult {
 
 export const dupKey = (r: { date: string; kind: string; amountCents: number; description: string }) =>
   `${r.date}|${r.kind}|${r.amountCents}|${r.description.toLowerCase()}`;
+/** Categoria final de uma linha importada: a que o usuário digitou (se houver), senão a sugerida; vazia vira "Outros". */
+export function finalCategory(suggested: string, edited?: string): string {
+  const v = (edited === undefined ? suggested : edited).trim().replace(/\s+/g, " ");
+  return v === "" ? "Outros" : v;
+}

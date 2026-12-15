@@ -31,11 +31,12 @@ export function ImportForm({ scope }: { scope?: Scope | null }) {
           <h2>2. Revisar e importar</h2>
           <p className="muted">
             {preview.fileName}: {rows.length} transações para a conta {preview.scope}
-            {preview.skipped ? ` (${preview.skipped} linhas ignoradas: saldos, totais ou vazias)` : ""}. Possíveis duplicadas vêm desmarcadas.
+            {preview.skipped ? ` (${preview.skipped} linhas ignoradas: saldos, totais ou vazias)` : ""}. Possíveis duplicadas vêm desmarcadas. Você pode corrigir a categoria de qualquer linha antes de importar.
           </p>
           <form action={confirmAction}>
             <input type="hidden" name="scope" value={preview.scope} />
             <input type="hidden" name="payload" value={JSON.stringify(rows.map(({ duplicate, ...r }) => (void duplicate, r)))} />
+            <datalist id="import-cats">{(preview.categories ?? []).map((c) => <option key={c} value={c} />)}</datalist>
             <table>
               <thead><tr><th /><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th /></tr></thead>
               <tbody>{rows.map((r, i) => (
@@ -43,7 +44,7 @@ export function ImportForm({ scope }: { scope?: Scope | null }) {
                   <td><input type="checkbox" name="sel" value={i} defaultChecked={!r.duplicate} aria-label={`Importar linha ${i + 1}`} /></td>
                   <td>{r.date}</td>
                   <td>{r.description}</td>
-                  <td>{r.category}</td>
+                  <td><input name="cat" defaultValue={r.category} maxLength={60} list="import-cats" aria-label={`Categoria da linha ${i + 1}`} style={{ minWidth: "9rem" }} /></td>
                   <td className={r.kind}>{r.kind === "out" ? "−" : "+"}{formatBRL(r.amountCents)}</td>
                   <td>{r.duplicate && <span className="muted">já existe</span>}</td>
                 </tr>
