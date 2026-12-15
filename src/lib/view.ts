@@ -12,3 +12,8 @@ export function resolveView(mode: UseMode, cookie?: string): Scope | null {
   if (mode === "pj") return "PJ";
   return cookie === "PF" || cookie === "PJ" ? cookie : null;
 }
+
+/** Pró-labore é da empresa: aparece em Tudo e Empresa; some só quando se está vendo a conta pessoal. */
+export function showProLabore(view: Scope | null): boolean {
+  return view !== "PF";
+}
