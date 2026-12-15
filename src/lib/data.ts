@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accounts, categories, goals, proLabore, transactions, type Kind, type Scope } from "@/db/schema";
 
@@ -16,7 +16,7 @@ export async function categoryId(name: string, scope: Scope, kind: Kind) {
   return again.id;
 }
 
-export async function listTransactions(opts: { userId: number; scope?: Scope; limit?: number }) {
+export async function listTransactions(opts: { userId: number; scope?: Scope; from?: string; to?: string; limit?: number }) {
   const db = getDb();
   return db
     .select({
@@ -30,7 +30,7 @@ export async function listTransactions(opts: { userId: number; scope?: Scope; li
     })
     .from(transactions)
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
-    .where(and(eq(transactions.userId, opts.userId), opts.scope ? eq(transactions.scope, opts.scope) : undefined))
+    .where(and(eq(transactions.userId, opts.userId), opts.scope ? eq(transactions.scope, opts.scope) : undefined, opts.from ? gte(transactions.date, opts.from) : undefined, opts.to ? lte(transactions.date, opts.to) : undefined))
     .orderBy(desc(transactions.date), desc(transactions.id))
     .limit(opts.limit ?? 100);
 }

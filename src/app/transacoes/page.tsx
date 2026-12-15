@@ -14,6 +14,15 @@ export default async function Transacoes() {
       <h1>Transações</h1>
       <section className="card"><TransactionForm /></section>
       <section className="card">
+        <h2>Exportar para Excel</h2>
+        <form action="/api/export" method="get" className="row">
+          <label>Conta<select name="scope" defaultValue=""><option value="">Todas</option><option value="PF">Pessoal (PF)</option><option value="PJ">Empresa (PJ)</option></select></label>
+          <label>De<input name="from" type="date" /></label>
+          <label>Até<input name="to" type="date" /></label>
+          <button>Baixar .xlsx</button>
+        </form>
+      </section>
+      <section className="card">
         {rows.length === 0 ? <p className="muted">Nenhuma transação.</p> : (
           <table>
             <thead><tr><th>Data</th><th>Conta</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th /></tr></thead>
