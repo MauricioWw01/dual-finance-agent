@@ -1,6 +1,7 @@
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, lte, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accounts, categories, goals, proLabore, transactions, type Kind, type Scope } from "@/db/schema";
+import { PAGE_SIZE, type TxFilters } from "@/lib/filters";
 
 export async function categoryId(name: string, scope: Scope, kind: Kind) {
   const db = getDb();
@@ -16,9 +17,23 @@ export async function categoryId(name: string, scope: Scope, kind: Kind) {
   return again.id;
 }
 
-export async function listTransactions(opts: { userId: number; scope?: Scope; from?: string; to?: string; limit?: number }) {
-  const db = getDb();
-  return db
+type ListOpts = Omit<TxFilters, "page"> & { userId: number; limit?: number; offset?: number };
+
+function conditions(o: Omit<TxFilters, "page"> & { userId: number }): SQL | undefined {
+  const escaped = o.q?.replace(/[\\%_]/g, (c) => `\\${c}`);
+  return and(
+    eq(transactions.userId, o.userId),
+    o.scope ? eq(transactions.scope, o.scope) : undefined,
+    o.kind ? eq(transactions.kind, o.kind) : undefined,
+    o.category ? eq(categories.name, o.category) : undefined,
+    escaped ? ilike(transactions.description, `%${escaped}%`) : undefined,
+    o.from ? gte(transactions.date, o.from) : undefined,
+    o.to ? lte(transactions.date, o.to) : undefined,
+  );
+}
+
+export async function listTransactions(opts: ListOpts) {
+  return getDb()
     .select({
       id: transactions.id,
       scope: transactions.scope,
@@ -27,12 +42,52 @@ export async function listTransactions(opts: { userId: number; scope?: Scope; fr
       description: transactions.description,
       date: transactions.date,
       category: categories.name,
+      proLaboreId: transactions.proLaboreId,
     })
     .from(transactions)
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
-    .where(and(eq(transactions.userId, opts.userId), opts.scope ? eq(transactions.scope, opts.scope) : undefined, opts.from ? gte(transactions.date, opts.from) : undefined, opts.to ? lte(transactions.date, opts.to) : undefined))
+    .where(conditions(opts))
     .orderBy(desc(transactions.date), desc(transactions.id))
-    .limit(opts.limit ?? 100);
+    .limit(opts.limit ?? PAGE_SIZE)
+    .offset(opts.offset ?? 0);
+}
+
+/** Quantidade e totais (entradas/saídas) do conjunto filtrado, independentemente da página. */
+export async function filteredTotals(opts: Omit<TxFilters, "page"> & { userId: number }) {
+  const [r] = await getDb()
+    .select({
+      count: sql<number>`count(*)::int`,
+      in: sql<number>`coalesce(sum(case when ${transactions.kind} = 'in' then ${transactions.amountCents} end), 0)::int`,
+      out: sql<number>`coalesce(sum(case when ${transactions.kind} = 'out' then ${transactions.amountCents} end), 0)::int`,
+    })
+    .from(transactions)
+    .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .where(conditions(opts));
+  return r;
+}
+
+export async function listCategoryNames() {
+  const rows = await getDb().selectDistinct({ name: categories.name }).from(categories).orderBy(asc(categories.name));
+  return rows.map((r) => r.name);
+}
+
+export async function getTransaction(userId: number, id: number) {
+  const [row] = await getDb()
+    .select({
+      id: transactions.id,
+      scope: transactions.scope,
+      kind: transactions.kind,
+      amountCents: transactions.amountCents,
+      description: transactions.description,
+      date: transactions.date,
+      category: categories.name,
+      proLaboreId: transactions.proLaboreId,
+    })
+    .from(transactions)
+    .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .where(and(eq(transactions.userId, userId), eq(transactions.id, id)))
+    .limit(1);
+  return row ?? null;
 }
 
 /** Totais de entradas/saídas por escopo (PF/PJ) e por mês (YYYY-MM). */
@@ -70,6 +125,7 @@ export async function summary(userId: number) {
 export const listGoals = (userId: number) => getDb().select().from(goals).where(eq(goals.userId, userId)).orderBy(desc(goals.id));
 export const listProLabore = (userId: number) => getDb().select().from(proLabore).where(eq(proLabore.userId, userId)).orderBy(desc(proLabore.month));
 export const listAccounts = () => getDb().select().from(accounts).orderBy(accounts.id);
+
 /** Ids de usuários que possuem dados financeiros (não podem ser excluídos, só desativados). */
 export async function userIdsWithData(): Promise<Set<number>> {
   const db = getDb();

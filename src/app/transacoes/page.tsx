@@ -1,29 +1,51 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { TransactionForm } from "@/components/forms";
 import { formatBRL } from "@/lib/categorize";
-import { listTransactions } from "@/lib/data";
+import { filteredTotals, listCategoryNames, listTransactions } from "@/lib/data";
+import { PAGE_SIZE, parseFilters, toQuery } from "@/lib/filters";
 import { deleteTransaction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function Transacoes() {
+export default async function Transacoes({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireUser();
-  const rows = await listTransactions({ userId: me.id });
+  const f = parseFilters(await searchParams);
+  const { page, ...where } = f;
+  const [rows, totals, categories] = await Promise.all([
+    listTransactions({ userId: me.id, ...where, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
+    filteredTotals({ userId: me.id, ...where }),
+    listCategoryNames(),
+  ]);
+  const pages = Math.max(1, Math.ceil(totals.count / PAGE_SIZE));
+  const filtered = Boolean(f.scope || f.kind || f.category || f.q || f.from || f.to);
+
   return (
     <>
       <h1>Transações</h1>
       <section className="card"><TransactionForm /></section>
+
       <section className="card">
-        <h2>Exportar para Excel</h2>
-        <form action="/api/export" method="get" className="row">
-          <label>Conta<select name="scope" defaultValue=""><option value="">Todas</option><option value="PF">Pessoal (PF)</option><option value="PJ">Empresa (PJ)</option></select></label>
-          <label>De<input name="from" type="date" /></label>
-          <label>Até<input name="to" type="date" /></label>
-          <button>Baixar .xlsx</button>
+        <h2>Filtrar e buscar</h2>
+        <form method="get" className="row">
+          <label>Busca<input name="q" defaultValue={f.q} placeholder="descrição" maxLength={100} /></label>
+          <label>Conta<select name="scope" defaultValue={f.scope ?? ""}><option value="">Todas</option><option value="PF">PF</option><option value="PJ">PJ</option></select></label>
+          <label>Tipo<select name="kind" defaultValue={f.kind ?? ""}><option value="">Todos</option><option value="in">Entradas</option><option value="out">Saídas</option></select></label>
+          <label>Categoria<select name="category" defaultValue={f.category ?? ""}><option value="">Todas</option>{categories.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+          <label>De<input name="from" type="date" defaultValue={f.from} /></label>
+          <label>Até<input name="to" type="date" defaultValue={f.to} /></label>
+          <button>Filtrar</button>
+          {filtered && <Link href="/transacoes">Limpar</Link>}
         </form>
       </section>
+
       <section className="card">
-        {rows.length === 0 ? <p className="muted">Nenhuma transação.</p> : (
+        <p className="muted">
+          {totals.count} {totals.count === 1 ? "transação" : "transações"}{filtered ? " no filtro" : ""} ·{" "}
+          <span className="in">Entradas {formatBRL(totals.in)}</span> · <span className="out">Saídas {formatBRL(totals.out)}</span> · Saldo {formatBRL(totals.in - totals.out)}
+          {" · "}<a href={`/api/export${toQuery(f)}`}>Exportar {filtered ? "resultado" : "tudo"} para Excel</a>
+        </p>
+        {rows.length === 0 ? <p className="muted">Nenhuma transação{filtered ? " para esse filtro" : ""}.</p> : (
           <table>
             <thead><tr><th>Data</th><th>Conta</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
@@ -33,10 +55,20 @@ export default async function Transacoes() {
                 <td>{r.description}</td>
                 <td>{r.category ?? "—"}</td>
                 <td className={r.kind}>{r.kind === "out" ? "−" : "+"}{formatBRL(r.amountCents)}</td>
-                <td><form action={deleteTransaction}><input type="hidden" name="id" value={r.id} /><button className="link" aria-label="Excluir">Excluir</button></form></td>
+                <td style={{ whiteSpace: "nowrap" }}>
+                  {!r.proLaboreId && <Link href={`/transacoes/${r.id}/editar`}>Editar</Link>}
+                  <form action={deleteTransaction} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><button className="link" aria-label="Excluir">Excluir</button></form>
+                </td>
               </tr>
             ))}</tbody>
           </table>
+        )}
+        {pages > 1 && (
+          <p className="row" style={{ marginTop: ".8rem" }}>
+            {page > 1 && <Link href={`/transacoes${toQuery(f, { page: page - 1 })}`}>← Anterior</Link>}
+            <span className="muted">Página {page} de {pages}</span>
+            {page < pages && <Link href={`/transacoes${toQuery(f, { page: page + 1 })}`}>Próxima →</Link>}
+          </p>
         )}
       </section>
     </>

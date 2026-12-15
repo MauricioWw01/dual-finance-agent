@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { goals, proLabore, transactions, users, scopeValues, kindValues } from "@/db/schema";
@@ -74,6 +74,27 @@ export async function addTransaction(_: string | null, form: FormData): Promise<
   });
   revalidatePath("/", "layout");
   return null;
+}
+
+const editSchema = txSchema.extend({ id: z.coerce.number().int().positive() });
+
+export async function updateTransaction(_: string | null, form: FormData): Promise<string | null> {
+  const me = await requireUser();
+  const parsed = editSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return "Dados inválidos. Confira descrição, valor e data.";
+  const cents = parseMoneyToCents(parsed.data.amount);
+  if (!cents) return "Valor inválido.";
+  const { id, scope, kind, description, date } = parsed.data;
+  const catName = parsed.data.category || suggestCategory(description, scope, kind);
+  // Lançamentos de pró-labore (ligados à PJ/PF) não são editáveis aqui, para não desalinhar o par.
+  const rows = await getDb()
+    .update(transactions)
+    .set({ scope, kind, description, date, amountCents: cents, categoryId: await categoryId(catName, scope, kind) })
+    .where(and(eq(transactions.id, id), eq(transactions.userId, me.id), isNull(transactions.proLaboreId)))
+    .returning({ id: transactions.id });
+  if (rows.length === 0) return "Transação não encontrada ou não editável (pró-labore).";
+  revalidatePath("/", "layout");
+  redirect("/transacoes");
 }
 
 export async function deleteTransaction(form: FormData) {

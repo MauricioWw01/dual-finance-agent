@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { addGoal, addProLabore, addTransaction, login } from "@/app/actions";
+import { addGoal, addProLabore, addTransaction, login, updateTransaction } from "@/app/actions";
 import { changeOwnPassword, createUser, resetPassword } from "@/app/user-actions";
 
 type A = (prev: string | null, form: FormData) => Promise<string | null>;
@@ -85,6 +85,23 @@ export function ChangeOwnPasswordForm() {
       <label>Senha atual<input name="current" type="password" required autoComplete="current-password" /></label>
       <label>Nova senha<input name="next" type="password" required minLength={8} autoComplete="new-password" /></label>
       <label>Confirmar<input name="confirm" type="password" required minLength={8} autoComplete="new-password" /></label>
+    </Wrap>
+  );
+}
+export function EditTransactionForm({ tx, categories }: {
+  tx: { id: number; scope: "PF" | "PJ"; kind: "in" | "out"; description: string; amountCents: number; date: string; category: string | null };
+  categories: string[];
+}) {
+  return (
+    <Wrap action={updateTransaction} label="Salvar alterações">
+      <input type="hidden" name="id" value={tx.id} />
+      <label>Conta<select name="scope" defaultValue={tx.scope}><option value="PF">Pessoal (PF)</option><option value="PJ">Empresa (PJ)</option></select></label>
+      <label>Tipo<select name="kind" defaultValue={tx.kind}><option value="out">Saída</option><option value="in">Entrada</option></select></label>
+      <label>Descrição<input name="description" required maxLength={200} defaultValue={tx.description} /></label>
+      <label>Valor (R$)<input name="amount" inputMode="decimal" required defaultValue={(tx.amountCents / 100).toFixed(2).replace(".", ",")} /></label>
+      <label>Data<input name="date" type="date" required defaultValue={tx.date} /></label>
+      <label>Categoria<input name="category" maxLength={60} list="cats" defaultValue={tx.category ?? ""} /></label>
+      <datalist id="cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
     </Wrap>
   );
 }
