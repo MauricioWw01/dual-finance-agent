@@ -15,7 +15,7 @@ export default async function Conta() {
         <h2>Marca d&apos;água</h2>
         <p className="muted">Aparece discretamente ao fundo de todas as telas. Sem imagem enviada, é usada a marca MPilot.</p>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="wmprev" alt="Marca d'água atual" src={me.hasWatermark ? `/api/watermark?v=${me.watermarkVersion}` : "/brand/logo-login.png"} />
+        <img className="wmprev" alt="Marca d'água atual" src={me.hasWatermark ? `/api/watermark?v=${me.watermarkVersion}` : "/brand/watermark.png"} />
         <WatermarkForm userId={me.id} />
         {me.hasWatermark && (
           <form action={removeWatermark} style={{ marginTop: ".6rem" }}>

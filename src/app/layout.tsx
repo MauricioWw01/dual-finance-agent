@@ -33,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </>
           )}
         </nav>
-        {user && <div className="wm" aria-hidden="true" style={{ backgroundImage: `url(${user.hasWatermark ? `/api/watermark?v=${user.watermarkVersion}` : "/brand/logo-login.png"})` }} />}
+        {user && <div className="wm" aria-hidden="true" style={{ backgroundImage: `url(${user.hasWatermark ? `/api/watermark?v=${user.watermarkVersion}` : "/brand/watermark.png"})` }} />}
         <main>{children}</main>
       </body>
     </html>
