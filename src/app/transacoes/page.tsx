@@ -11,19 +11,19 @@ export default async function Transacoes() {
   const rows = await listTransactions({ userId: me.id });
   return (
     <>
-      <h1>TransaÃ§Ãµes</h1>
+      <h1>Transações</h1>
       <section className="card"><TransactionForm /></section>
       <section className="card">
-        {rows.length === 0 ? <p className="muted">Nenhuma transaÃ§Ã£o.</p> : (
+        {rows.length === 0 ? <p className="muted">Nenhuma transação.</p> : (
           <table>
-            <thead><tr><th>Data</th><th>Conta</th><th>DescriÃ§Ã£o</th><th>Categoria</th><th>Valor</th><th /></tr></thead>
+            <thead><tr><th>Data</th><th>Conta</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.id}>
                 <td>{r.date}</td>
                 <td><span className={`tag ${r.scope}`}>{r.scope}</span></td>
                 <td>{r.description}</td>
-                <td>{r.category ?? "â€”"}</td>
-                <td className={r.kind}>{r.kind === "out" ? "âˆ’" : "+"}{formatBRL(r.amountCents)}</td>
+                <td>{r.category ?? "—"}</td>
+                <td className={r.kind}>{r.kind === "out" ? "−" : "+"}{formatBRL(r.amountCents)}</td>
                 <td><form action={deleteTransaction}><input type="hidden" name="id" value={r.id} /><button className="link" aria-label="Excluir">Excluir</button></form></td>
               </tr>
             ))}</tbody>

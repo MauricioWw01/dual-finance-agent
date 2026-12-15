@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Dual Finance Agent",
-  description: "Organize e separe as finanÃ§as pessoais (PF) e da empresa (PJ).",
+  description: "Organize e separe as finanças pessoais (PF) e da empresa (PJ).",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -18,9 +18,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <span className="brand">Dual Finance Agent</span>
           {user && (
             <>
-              <Link href="/">VisÃ£o geral</Link>
-              <Link href="/transacoes">TransaÃ§Ãµes</Link>
-              <Link href="/prolabore">PrÃ³-labore</Link>
+              <Link href="/">Visão geral</Link>
+              <Link href="/transacoes">Transações</Link>
+              <Link href="/prolabore">Pró-labore</Link>
               <Link href="/metas">Metas</Link>
               {user.role === "admin" && <Link href="/usuarios">Usuários</Link>}
               <Link href="/conta">Minha conta</Link>

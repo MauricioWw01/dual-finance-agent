@@ -63,9 +63,9 @@ const txSchema = z.object({
 export async function addTransaction(_: string | null, form: FormData): Promise<string | null> {
   const me = await requireUser();
   const parsed = txSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return "Dados invÃ¡lidos. Confira descriÃ§Ã£o, valor e data.";
+  if (!parsed.success) return "Dados inválidos. Confira descrição, valor e data.";
   const cents = parseMoneyToCents(parsed.data.amount);
-  if (!cents) return "Valor invÃ¡lido.";
+  if (!cents) return "Valor inválido.";
   const { scope, kind, description, date } = parsed.data;
   const catName = parsed.data.category || suggestCategory(description, scope, kind);
   await getDb().insert(transactions).values({
@@ -83,20 +83,20 @@ export async function deleteTransaction(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-/** PrÃ³-labore: saÃ­da na PJ + entrada equivalente na PF, vinculadas. */
+/** Pró-labore: saída na PJ + entrada equivalente na PF, vinculadas. */
 export async function addProLabore(_: string | null, form: FormData): Promise<string | null> {
   const me = await requireUser();
   const month = String(form.get("month") ?? "");
   const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
-  if (!/^\d{4}-\d{2}$/.test(month) || !cents) return "Informe mÃªs e valor vÃ¡lidos.";
+  if (!/^\d{4}-\d{2}$/.test(month) || !cents) return "Informe mês e valor válidos.";
   const db = getDb();
   const [pl] = await db.insert(proLabore).values({ userId: me.id, month, amountCents: cents }).returning({ id: proLabore.id });
   const date = `${month}-05`;
   try {
-    const [outCat, inCat] = await Promise.all([categoryId("PrÃ³-labore", "PJ", "out"), categoryId("PrÃ³-labore", "PF", "in")]);
+    const [outCat, inCat] = await Promise.all([categoryId("Pró-labore", "PJ", "out"), categoryId("Pró-labore", "PF", "in")]);
     await db.batch([
-      db.insert(transactions).values({ scope: "PJ", kind: "out", userId: me.id, amountCents: cents, description: `PrÃ³-labore ${month}`, date, categoryId: outCat, proLaboreId: pl.id }),
-      db.insert(transactions).values({ scope: "PF", kind: "in", userId: me.id, amountCents: cents, description: `PrÃ³-labore ${month}`, date, categoryId: inCat, proLaboreId: pl.id }),
+      db.insert(transactions).values({ scope: "PJ", kind: "out", userId: me.id, amountCents: cents, description: `Pró-labore ${month}`, date, categoryId: outCat, proLaboreId: pl.id }),
+      db.insert(transactions).values({ scope: "PF", kind: "in", userId: me.id, amountCents: cents, description: `Pró-labore ${month}`, date, categoryId: inCat, proLaboreId: pl.id }),
     ]);
   } catch (e) {
     await db.delete(proLabore).where(eq(proLabore.id, pl.id));
@@ -111,7 +111,7 @@ export async function addGoal(_: string | null, form: FormData): Promise<string 
   const name = String(form.get("name") ?? "").trim();
   const scope = String(form.get("scope") ?? "");
   const cents = parseMoneyToCents(String(form.get("target") ?? ""));
-  if (!name || !cents || !(scopeValues as readonly string[]).includes(scope)) return "Dados invÃ¡lidos.";
+  if (!name || !cents || !(scopeValues as readonly string[]).includes(scope)) return "Dados inválidos.";
   await getDb().insert(goals).values({ userId: me.id, name, scope: scope as "PF" | "PJ", targetCents: cents });
   revalidatePath("/metas");
   return null;

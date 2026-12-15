@@ -11,7 +11,7 @@ function Wrap({ action, children, label }: { action: A; children: React.ReactNod
   return (
     <form action={run} className="row">
       {children}
-      <button disabled={pending}>{pending ? "Salvandoâ€¦" : label}</button>
+      <button disabled={pending}>{pending ? "Salvando…" : label}</button>
       {err === "ok" ? <p className="in" role="status" style={{ flexBasis: "100%" }}>Salvo com sucesso.</p> : err && <p className="err" role="alert" style={{ flexBasis: "100%" }}>{err}</p>}
     </form>
   );
@@ -32,8 +32,8 @@ export function TransactionForm() {
   return (
     <Wrap action={addTransaction} label="Adicionar">
       <label>Conta<select name="scope"><option value="PF">Pessoal (PF)</option><option value="PJ">Empresa (PJ)</option></select></label>
-      <label>Tipo<select name="kind"><option value="out">SaÃ­da</option><option value="in">Entrada</option></select></label>
-      <label>DescriÃ§Ã£o<input name="description" required maxLength={200} /></label>
+      <label>Tipo<select name="kind"><option value="out">Saída</option><option value="in">Entrada</option></select></label>
+      <label>Descrição<input name="description" required maxLength={200} /></label>
       <label>Valor (R$)<input name="amount" inputMode="decimal" required placeholder="0,00" /></label>
       <label>Data<input name="date" type="date" defaultValue={today()} required /></label>
       <label>Categoria (opcional)<input name="category" maxLength={60} placeholder="auto" /></label>
@@ -43,8 +43,8 @@ export function TransactionForm() {
 
 export function ProLaboreForm() {
   return (
-    <Wrap action={addProLabore} label="Registrar prÃ³-labore">
-      <label>MÃªs<input name="month" type="month" defaultValue={today().slice(0, 7)} required /></label>
+    <Wrap action={addProLabore} label="Registrar pró-labore">
+      <label>Mês<input name="month" type="month" defaultValue={today().slice(0, 7)} required /></label>
       <label>Valor (R$)<input name="amount" inputMode="decimal" required placeholder="0,00" /></label>
     </Wrap>
   );

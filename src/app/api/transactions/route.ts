@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "não autenticado" }, { status: 401 });
   const parsed = body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "payload invÃ¡lido" }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: "payload inválido" }, { status: 400 });
   const { category, amountCents, ...rest } = parsed.data;
   const name = category || suggestCategory(rest.description, rest.scope, rest.kind);
   const [row] = await getDb()
