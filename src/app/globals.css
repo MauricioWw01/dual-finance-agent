@@ -1,0 +1,26 @@
+:root { --bg:#f6f7f9; --card:#fff; --ink:#14181f; --muted:#667085; --line:#e4e7ec; --pf:#2563eb; --pj:#0f766e; --bad:#b42318; --good:#067647; }
+* { box-sizing: border-box; }
+body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+nav { display:flex; gap:1rem; align-items:center; padding:.8rem 1.25rem; background:var(--card); border-bottom:1px solid var(--line); }
+nav a { color:var(--ink); text-decoration:none; font-weight:500; }
+nav a:hover { color:var(--pf); }
+nav .brand { font-weight:700; margin-right:auto; }
+main { max-width:960px; margin:0 auto; padding:1.5rem 1rem 4rem; }
+h1 { margin:.2rem 0 1rem; font-size:1.5rem; }
+h2 { font-size:1.1rem; margin:0 0 .6rem; }
+.grid { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:1rem 1.1rem; margin-bottom:1rem; }
+.pf { border-top:4px solid var(--pf); } .pj { border-top:4px solid var(--pj); }
+.big { font-size:1.6rem; font-weight:700; } .muted { color:var(--muted); font-size:.9rem; }
+.in { color:var(--good); } .out { color:var(--bad); }
+form.row { display:flex; gap:.5rem; flex-wrap:wrap; align-items:end; }
+label { display:flex; flex-direction:column; font-size:.8rem; color:var(--muted); gap:.2rem; }
+input,select,button { font:inherit; padding:.5rem .6rem; border:1px solid var(--line); border-radius:8px; background:#fff; }
+button { background:var(--ink); color:#fff; border-color:var(--ink); cursor:pointer; }
+button.link { background:none; color:var(--bad); border:none; padding:0 .3rem; }
+button:disabled { opacity:.6; }
+table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding:.5rem .4rem; border-bottom:1px solid var(--line); } th { font-size:.8rem; color:var(--muted); }
+.tag { font-size:.75rem; padding:.1rem .5rem; border-radius:99px; color:#fff; } .tag.PF { background:var(--pf); } .tag.PJ { background:var(--pj); }
+.err { color:var(--bad); margin:.4rem 0 0; }
+.bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; } .bar > i { display:block; height:100%; background:var(--pj); }
+.login { max-width:340px; margin:20vh auto; }

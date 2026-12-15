@@ -1,0 +1,33 @@
+import { GoalForm } from "@/components/forms";
+import { formatBRL } from "@/lib/categorize";
+import { listGoals } from "@/lib/data";
+import { contributeGoal, deleteGoal } from "../actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function Metas() {
+  const rows = await listGoals();
+  return (
+    <>
+      <h1>Metas</h1>
+      <section className="card"><GoalForm /></section>
+      {rows.length === 0 && <p className="muted">Nenhuma meta criada.</p>}
+      {rows.map((g) => {
+        const pct = Math.min(100, Math.round((g.savedCents / g.targetCents) * 100));
+        return (
+          <section key={g.id} className={`card ${g.scope.toLowerCase()}`}>
+            <h2>{g.name} <span className={`tag ${g.scope}`}>{g.scope}</span></h2>
+            <p>{formatBRL(g.savedCents)} de {formatBRL(g.targetCents)} ({pct}%)</p>
+            <div className="bar"><i style={{ width: `${pct}%` }} /></div>
+            <form action={contributeGoal} className="row" style={{ marginTop: ".6rem" }}>
+              <input type="hidden" name="id" value={g.id} />
+              <input name="amount" inputMode="decimal" placeholder="Aporte (R$)" required />
+              <button>Aportar</button>
+            </form>
+            <form action={deleteGoal}><input type="hidden" name="id" value={g.id} /><button className="link">Excluir meta</button></form>
+          </section>
+        );
+      })}
+    </>
+  );
+}

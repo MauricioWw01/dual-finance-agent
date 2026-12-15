@@ -1,0 +1,54 @@
+import type { Kind, Scope } from "@/db/schema";
+
+type Rule = { category: string; scope?: Scope; kind: Kind; words: string[] };
+
+const RULES: Rule[] = [
+  { category: "Pró-labore", kind: "in", scope: "PF", words: ["pro labore", "pró-labore", "prolabore"] },
+  { category: "Pró-labore", kind: "out", scope: "PJ", words: ["pro labore", "pró-labore", "prolabore"] },
+  { category: "Vendas", kind: "in", scope: "PJ", words: ["venda", "cliente", "pix recebido", "nota fiscal", "nf-e", "fatura"] },
+  { category: "Impostos", kind: "out", scope: "PJ", words: ["das", "simples", "imposto", "iss", "darf", "inss"] },
+  { category: "Fornecedores", kind: "out", scope: "PJ", words: ["fornecedor", "estoque", "matéria", "insumo"] },
+  { category: "Marketing", kind: "out", scope: "PJ", words: ["anúncio", "anuncio", "ads", "instagram", "marketing"] },
+  { category: "Ferramentas e software", kind: "out", scope: "PJ", words: ["software", "assinatura", "saas", "hospedagem", "domínio"] },
+  { category: "Salário", kind: "in", scope: "PF", words: ["salário", "salario", "holerite"] },
+  { category: "Moradia", kind: "out", scope: "PF", words: ["aluguel", "condomínio", "condominio", "luz", "energia", "água", "internet"] },
+  { category: "Alimentação", kind: "out", scope: "PF", words: ["mercado", "supermercado", "ifood", "restaurante", "padaria", "lanche"] },
+  { category: "Transporte", kind: "out", scope: "PF", words: ["uber", "99", "combustível", "combustivel", "gasolina", "ônibus", "onibus"] },
+  { category: "Saúde", kind: "out", scope: "PF", words: ["farmácia", "farmacia", "médico", "medico", "plano de saúde", "dentista"] },
+  { category: "Lazer", kind: "out", scope: "PF", words: ["cinema", "netflix", "spotify", "viagem", "bar"] },
+];
+
+function norm(s: string) {
+  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+}
+
+/** Sugere categoria a partir da descrição (heurística por palavras-chave). */
+export function suggestCategory(description: string, scope: Scope, kind: Kind): string {
+  const text = ` ${norm(description)} `;
+  for (const r of RULES) {
+    if (r.kind !== kind || (r.scope && r.scope !== scope)) continue;
+    if (r.words.some((w) => text.includes(` ${norm(w)} `) || (w.length > 3 && text.includes(norm(w))))) return r.category;
+  }
+  return "Outros";
+}
+
+/** "1.234,56" | "1234.56" | "12" -> centavos */
+export function parseMoneyToCents(input: string): number | null {
+  const s = input.trim().replace(/[R$\s]/g, "");
+  if (!s) return null;
+  const normalized = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
+  const n = Number(normalized);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.round(n * 100);
+}
+
+export function formatBRL(cents: number): string {
+  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+export const DEFAULT_CATEGORIES: { name: string; scope: Scope; kind: Kind }[] = [
+  ...["Salário", "Pró-labore", "Rendimentos", "Outros"].map((name) => ({ name, scope: "PF" as const, kind: "in" as const })),
+  ...["Moradia", "Alimentação", "Transporte", "Saúde", "Lazer", "Pró-labore", "Outros"].map((name) => ({ name, scope: "PF" as const, kind: "out" as const })),
+  ...["Vendas", "Serviços", "Outros"].map((name) => ({ name, scope: "PJ" as const, kind: "in" as const })),
+  ...["Impostos", "Fornecedores", "Marketing", "Ferramentas e software", "Pró-labore", "Outros"].map((name) => ({ name, scope: "PJ" as const, kind: "out" as const })),
+];
