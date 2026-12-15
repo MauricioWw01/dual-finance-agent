@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx scripts/migrate.ts"
+    "db:migrate": "tsx scripts/migrate.ts",
+    "vercel-build": "tsx scripts/migrate.ts && next build"
   },
   "type": "module",
   "dependencies": {
@@ -31,6 +32,6 @@
   },
   "private": true,
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   }
 }
