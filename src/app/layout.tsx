@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
+import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 import { logout } from "./actions";
 import { setView } from "./view-actions";
 import { getView } from "@/lib/view-server";
@@ -14,8 +16,9 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser().catch(() => null);
   const view = user ? (await getView(user.useMode)) ?? "ALL" : "ALL";
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" data-theme={theme === "auto" ? undefined : theme}>
       <body>
         <nav>
           <Link href="/" className="brand">
