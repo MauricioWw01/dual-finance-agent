@@ -21,7 +21,7 @@ describe("logoSizeError", () => {
     expect(logoSizeError(MAX_WATERMARK_BYTES)).toBeNull();
   });
   it("recusa acima do limite, com o tamanho na mensagem", () => {
-    expect(logoSizeError(MAX_WATERMARK_BYTES + 1)).toMatch(/muito grande.*512 KB/);
-    expect(logoSizeError(3 * 1024 * 1024)).toMatch(/3072 KB/);
+    expect(logoSizeError(MAX_WATERMARK_BYTES + 1)).toMatch(/muito grande.*3 MB/);
+    expect(logoSizeError(5 * 1024 * 1024)).toMatch(/5120 KB/);
   });
 });

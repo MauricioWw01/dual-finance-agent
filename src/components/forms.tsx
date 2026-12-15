@@ -72,7 +72,7 @@ export function CreateUserForm() {
       <label>Senha<input name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" /></label>
       <label>Perfil<select name="role"><option value="user">Usuário</option><option value="admin">Administrador</option></select></label>
       <label>Modo de uso<select name="mode" defaultValue="both">{useModeValues.map((m) => <option key={m} value={m}>{USE_MODE_LABEL[m]}</option>)}</select></label>
-      <label>Logomarca (opcional, até 512 KB)<LogoInput /></label>
+      <label>Logomarca (opcional, até 3 MB)<LogoInput /></label>
     </Wrap>
   );
 }
@@ -136,7 +136,7 @@ export function WatermarkForm({ userId }: { userId: number }) {
   return (
     <Wrap action={setWatermark} label="Enviar marca d'água">
       <input type="hidden" name="userId" value={userId} />
-      <label>Imagem (PNG, JPG ou WebP, até 512 KB)<LogoInput required /></label>
+      <label>Imagem (PNG, JPG ou WebP, até 3 MB)<LogoInput required /></label>
     </Wrap>
   );
 }
@@ -157,7 +157,7 @@ export function UseModeForm({ current }: { current: UseMode }) {
     </Wrap>
   );
 }
-/** Campo de imagem que recusa arquivos grandes no navegador (o servidor corta envios acima de 2 MB sem mensagem amigável). */
+/** Campo de imagem que recusa arquivos grandes no navegador (o servidor corta envios acima do limite da plataforma sem mensagem amigável). */
 function LogoInput({ required }: { required?: boolean }) {
   return (
     <input
