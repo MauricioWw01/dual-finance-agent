@@ -5,6 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users, roleValues } from "@/db/schema";
 import { requireAdmin, requireUser } from "@/lib/auth";
+import { userIdsWithData } from "@/lib/data";
 import { MAX_PASSWORD, MIN_PASSWORD, hashPassword, verifyPassword } from "@/lib/password";
 
 const USERNAME = /^[A-Za-z0-9._@-]{3,32}$/;
@@ -72,6 +73,7 @@ export async function deleteUser(form: FormData) {
   const [u] = await getDb().select().from(users).where(eq(users.id, id)).limit(1);
   if (!u) return;
   if (u.role === "admin" && u.active && (await activeAdminCount()) <= 1) return;
+  if ((await userIdsWithData()).has(id)) return; // com dados financeiros: só desativar
   await getDb().delete(users).where(eq(users.id, id));
   revalidatePath("/usuarios");
 }

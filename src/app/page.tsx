@@ -16,8 +16,8 @@ function Panel({ title, cls, t }: { title: string; cls: string; t: { in: number;
 }
 
 export default async function Home() {
-  await requireUser();
-  const s = await summary();
+  const me = await requireUser();
+  const s = await summary(me.id);
   const months = [...new Set(s.monthly.map((m) => m.month))].slice(0, 6);
   const val = (month: string, scope: string, kind: string) => s.monthly.find((m) => m.month === month && m.scope === scope && m.kind === kind)?.total ?? 0;
   return (

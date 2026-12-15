@@ -6,8 +6,8 @@ import { listProLabore } from "@/lib/data";
 export const dynamic = "force-dynamic";
 
 export default async function ProLabore() {
-  await requireUser();
-  const rows = await listProLabore();
+  const me = await requireUser();
+  const rows = await listProLabore(me.id);
   return (
     <>
       <h1>PrÃ³-labore</h1>

@@ -7,8 +7,8 @@ import { deleteTransaction } from "../actions";
 export const dynamic = "force-dynamic";
 
 export default async function Transacoes() {
-  await requireUser();
-  const rows = await listTransactions();
+  const me = await requireUser();
+  const rows = await listTransactions({ userId: me.id });
   return (
     <>
       <h1>TransaÃ§Ãµes</h1>

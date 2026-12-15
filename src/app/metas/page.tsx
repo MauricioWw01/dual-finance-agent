@@ -7,8 +7,8 @@ import { contributeGoal, deleteGoal } from "../actions";
 export const dynamic = "force-dynamic";
 
 export default async function Metas() {
-  await requireUser();
-  const rows = await listGoals();
+  const me = await requireUser();
+  const rows = await listGoals(me.id);
   return (
     <>
       <h1>Metas</h1>

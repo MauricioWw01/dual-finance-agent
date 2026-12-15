@@ -16,7 +16,7 @@ export async function categoryId(name: string, scope: Scope, kind: Kind) {
   return again.id;
 }
 
-export async function listTransactions(opts: { scope?: Scope; limit?: number } = {}) {
+export async function listTransactions(opts: { userId: number; scope?: Scope; limit?: number }) {
   const db = getDb();
   return db
     .select({
@@ -30,13 +30,13 @@ export async function listTransactions(opts: { scope?: Scope; limit?: number } =
     })
     .from(transactions)
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
-    .where(opts.scope ? eq(transactions.scope, opts.scope) : undefined)
+    .where(and(eq(transactions.userId, opts.userId), opts.scope ? eq(transactions.scope, opts.scope) : undefined))
     .orderBy(desc(transactions.date), desc(transactions.id))
     .limit(opts.limit ?? 100);
 }
 
 /** Totais de entradas/saídas por escopo (PF/PJ) e por mês (YYYY-MM). */
-export async function summary() {
+export async function summary(userId: number) {
   const db = getDb();
   const totals = await db
     .select({
@@ -45,6 +45,7 @@ export async function summary() {
       total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::int`,
     })
     .from(transactions)
+    .where(eq(transactions.userId, userId))
     .groupBy(transactions.scope, transactions.kind);
   const monthly = await db
     .select({
@@ -54,6 +55,7 @@ export async function summary() {
       total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::int`,
     })
     .from(transactions)
+    .where(eq(transactions.userId, userId))
     .groupBy(sql`to_char(${transactions.date}, 'YYYY-MM')`, transactions.scope, transactions.kind)
     .orderBy(desc(sql`to_char(${transactions.date}, 'YYYY-MM')`))
     .limit(24);
@@ -65,6 +67,16 @@ export async function summary() {
   };
 }
 
-export const listGoals = () => getDb().select().from(goals).orderBy(desc(goals.id));
-export const listProLabore = () => getDb().select().from(proLabore).orderBy(desc(proLabore.month));
+export const listGoals = (userId: number) => getDb().select().from(goals).where(eq(goals.userId, userId)).orderBy(desc(goals.id));
+export const listProLabore = (userId: number) => getDb().select().from(proLabore).where(eq(proLabore.userId, userId)).orderBy(desc(proLabore.month));
 export const listAccounts = () => getDb().select().from(accounts).orderBy(accounts.id);
+/** Ids de usuários que possuem dados financeiros (não podem ser excluídos, só desativados). */
+export async function userIdsWithData(): Promise<Set<number>> {
+  const db = getDb();
+  const [t, g, p] = await Promise.all([
+    db.selectDistinct({ id: transactions.userId }).from(transactions),
+    db.selectDistinct({ id: goals.userId }).from(goals),
+    db.selectDistinct({ id: proLabore.userId }).from(proLabore),
+  ]);
+  return new Set([...t, ...g, ...p].map((r) => r.id));
+}

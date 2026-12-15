@@ -25,6 +25,7 @@ export const categories = pgTable(
 );
 
 export const transactions = pgTable("transactions", {
+  userId: integer("user_id").notNull().references(() => users.id),
   id: serial("id").primaryKey(),
   accountId: integer("account_id").references(() => accounts.id),
   categoryId: integer("category_id").references(() => categories.id),
@@ -38,6 +39,7 @@ export const transactions = pgTable("transactions", {
 });
 
 export const goals = pgTable("goals", {
+  userId: integer("user_id").notNull().references(() => users.id),
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   scope: text("scope").$type<Scope>().notNull(),
@@ -47,6 +49,7 @@ export const goals = pgTable("goals", {
 });
 
 export const proLabore = pgTable("pro_labore", {
+  userId: integer("user_id").notNull().references(() => users.id),
   id: serial("id").primaryKey(),
   month: text("month").notNull(), // YYYY-MM
   amountCents: integer("amount_cents").notNull(),
