@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectImage } from "./image";
+import { MAX_WATERMARK_BYTES, detectImage, logoSizeError } from "./image";
 
 const pad = (a: number[]) => new Uint8Array([...a, ...new Array(16).fill(0)]);
 
@@ -13,5 +13,15 @@ describe("detectImage", () => {
     expect(detectImage(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'))).toBeNull();
     expect(detectImage(new TextEncoder().encode("<html></html>"))).toBeNull();
     expect(detectImage(new Uint8Array([]))).toBeNull();
+  });
+});
+describe("logoSizeError", () => {
+  it("aceita até o limite", () => {
+    expect(logoSizeError(1)).toBeNull();
+    expect(logoSizeError(MAX_WATERMARK_BYTES)).toBeNull();
+  });
+  it("recusa acima do limite, com o tamanho na mensagem", () => {
+    expect(logoSizeError(MAX_WATERMARK_BYTES + 1)).toMatch(/muito grande.*512 KB/);
+    expect(logoSizeError(3 * 1024 * 1024)).toMatch(/3072 KB/);
   });
 });

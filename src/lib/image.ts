@@ -8,3 +8,7 @@ export function detectImage(b: Uint8Array): ImageMime | null {
   if (b.length > 12 && String.fromCharCode(...b.slice(0, 4)) === "RIFF" && String.fromCharCode(...b.slice(8, 12)) === "WEBP") return "image/webp";
   return null;
 }
+/** Mensagem de erro se a imagem passar do limite; null se estiver ok. Usada no navegador, antes do envio. */
+export function logoSizeError(bytes: number): string | null {
+  return bytes > MAX_WATERMARK_BYTES ? `Imagem muito grande (${Math.round(bytes / 1024)} KB). O máximo é ${MAX_WATERMARK_BYTES / 1024} KB.` : null;
+}
