@@ -1,4 +1,4 @@
-:root { --bg:#f6f7f9; --card:#fff; --ink:#14181f; --muted:#667085; --line:#e4e7ec; --pf:#2563eb; --pj:#0f766e; --bad:#b42318; --good:#067647; }
+:root { --c-in:#2b6cb0; --c-out:#dd6b20; --bg:#f6f7f9; --card:#fff; --ink:#14181f; --muted:#667085; --line:#e4e7ec; --pf:#2563eb; --pj:#0f766e; --bad:#b42318; --good:#067647; }
 * { box-sizing: border-box; }
 body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
 nav { display:flex; gap:1rem; align-items:center; padding:.8rem 1.25rem; background:var(--card); border-bottom:1px solid var(--line); }
@@ -24,3 +24,17 @@ table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding
 .err { color:var(--bad); margin:.4rem 0 0; }
 .bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; } .bar > i { display:block; height:100%; background:var(--pj); }
 .login { max-width:340px; margin:20vh auto; }
+.chart { margin:0 0 1rem; }
+.chart svg { width:100%; height:auto; display:block; }
+.chart .grid { stroke:var(--line); stroke-width:1; }
+.chart .axis { fill:var(--muted); font-size:11px; }
+.chart .val { fill:var(--ink); font-size:10px; }
+.chart .bar-in { fill:var(--c-in); } .chart .bar-out { fill:var(--c-out); }
+.chart details { margin-top:.4rem; font-size:.9rem; }
+.legend { display:flex; gap:1rem; font-size:.85rem; color:var(--muted); margin:0 0 .5rem; }
+.legend i { display:inline-block; width:.8rem; height:.8rem; border-radius:3px; margin-right:.35rem; vertical-align:-1px; }
+.catbars { list-style:none; margin:0; padding:0; }
+.catbars li { display:grid; grid-template-columns:minmax(90px,170px) 1fr minmax(120px,auto); gap:.6rem; align-items:center; padding:.3rem 0; }
+.cattrack { background:var(--line); border-radius:99px; height:10px; overflow:hidden; } .cattrack i { display:block; height:100%; background:var(--c-out); border-radius:99px; }
+.catval { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+@media (max-width:520px){ .catbars li { grid-template-columns:1fr auto; } .cattrack { grid-column:1 / -1; order:3; } }

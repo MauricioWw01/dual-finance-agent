@@ -113,7 +113,7 @@ export async function summary(userId: number) {
     .where(eq(transactions.userId, userId))
     .groupBy(sql`to_char(${transactions.date}, 'YYYY-MM')`, transactions.scope, transactions.kind)
     .orderBy(desc(sql`to_char(${transactions.date}, 'YYYY-MM')`))
-    .limit(24);
+    .limit(48);
   const get = (scope: Scope, kind: Kind) => totals.find((t) => t.scope === scope && t.kind === kind)?.total ?? 0;
   return {
     PF: { in: get("PF", "in"), out: get("PF", "out") },
@@ -135,4 +135,18 @@ export async function userIdsWithData(): Promise<Set<number>> {
     db.selectDistinct({ id: proLabore.userId }).from(proLabore),
   ]);
   return new Set([...t, ...g, ...p].map((r) => r.id));
+}
+/** Despesas (saídas) por categoria em um mês (YYYY-MM), opcionalmente de uma conta. */
+export async function expensesByCategory(userId: number, month: string, scope?: Scope) {
+  const rows = await getDb()
+    .select({
+      name: sql<string>`coalesce(${categories.name}, 'Sem categoria')`,
+      total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::int`,
+    })
+    .from(transactions)
+    .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .where(and(eq(transactions.userId, userId), eq(transactions.kind, "out"), sql`to_char(${transactions.date}, 'YYYY-MM') = ${month}`, scope ? eq(transactions.scope, scope) : undefined))
+    .groupBy(sql`coalesce(${categories.name}, 'Sem categoria')`)
+    .orderBy(desc(sql`sum(${transactions.amountCents})`));
+  return rows;
 }

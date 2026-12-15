@@ -1,6 +1,8 @@
 import { requireUser } from "@/lib/auth";
 import { formatBRL } from "@/lib/categorize";
-import { summary } from "@/lib/data";
+import { expensesByCategory, summary } from "@/lib/data";
+import { buildMonthly, currentMonth, lastMonths, monthLabel, topCategories } from "@/lib/charts";
+import { CategoryBars, MonthlyBars } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +17,21 @@ function Panel({ title, cls, t }: { title: string; cls: string; t: { in: number;
   );
 }
 
-export default async function Home() {
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireUser();
-  const s = await summary(me.id);
-  const months = [...new Set(s.monthly.map((m) => m.month))].slice(0, 6);
+  const sp = await searchParams;
+  const conta = first(sp.conta) === "PF" || first(sp.conta) === "PJ" ? (first(sp.conta) as "PF" | "PJ") : undefined;
+  const now = currentMonth();
+  const mesParam = first(sp.mes);
+  const mes = mesParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(mesParam) ? mesParam : now;
+
+  const [s, cats] = await Promise.all([summary(me.id), expensesByCategory(me.id, mes, conta)]);
+  const months = lastMonths(now, 6);
+  const tableMonths = [...new Set(s.monthly.map((m) => m.month))].slice(0, 6);
   const val = (month: string, scope: string, kind: string) => s.monthly.find((m) => m.month === month && m.scope === scope && m.kind === kind)?.total ?? 0;
+
   return (
     <>
       <h1>Visão geral</h1>
@@ -28,12 +40,32 @@ export default async function Home() {
         <Panel title="Pessoal (PF)" cls="pf" t={s.PF} />
         <Panel title="Empresa (PJ)" cls="pj" t={s.PJ} />
       </div>
+
+      <section className="card">
+        <h2>Entradas × saídas · últimos 6 meses</h2>
+        <p className="legend"><span><i style={{ background: "var(--c-in)" }} />Entradas</span><span><i style={{ background: "var(--c-out)" }} />Saídas</span></p>
+        <div className="grid">
+          <MonthlyBars id="pf" title="Pessoal (PF)" data={buildMonthly(s.monthly, months, "PF")} />
+          <MonthlyBars id="pj" title="Empresa (PJ)" data={buildMonthly(s.monthly, months, "PJ")} />
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Despesas por categoria · {monthLabel(mes)}</h2>
+        <form method="get" className="row" style={{ marginBottom: ".8rem" }}>
+          <label>Mês<input name="mes" type="month" defaultValue={mes} max={now} /></label>
+          <label>Conta<select name="conta" defaultValue={conta ?? ""}><option value="">PF + PJ</option><option value="PF">PF</option><option value="PJ">PJ</option></select></label>
+          <button>Atualizar</button>
+        </form>
+        <CategoryBars data={topCategories(cats, 6)} />
+      </section>
+
       <section className="card">
         <h2>Fluxo de caixa mensal</h2>
-        {months.length === 0 ? <p className="muted">Nenhuma transação ainda. Adicione em Transações.</p> : (
+        {tableMonths.length === 0 ? <p className="muted">Nenhuma transação ainda. Adicione em Transações.</p> : (
           <table>
             <thead><tr><th>Mês</th><th>PF entradas</th><th>PF saídas</th><th>PJ entradas</th><th>PJ saídas</th></tr></thead>
-            <tbody>{months.map((m) => (
+            <tbody>{tableMonths.map((m) => (
               <tr key={m}><td>{m}</td><td>{formatBRL(val(m, "PF", "in"))}</td><td>{formatBRL(val(m, "PF", "out"))}</td><td>{formatBRL(val(m, "PJ", "in"))}</td><td>{formatBRL(val(m, "PJ", "out"))}</td></tr>
             ))}</tbody>
           </table>
