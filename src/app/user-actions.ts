@@ -8,7 +8,7 @@ import { requireAdmin, requireUser } from "@/lib/auth";
 import { userIdsWithData } from "@/lib/data";
 import { MAX_PASSWORD, MIN_PASSWORD, hashPassword, verifyPassword } from "@/lib/password";
 
-const USERNAME = /^[A-Za-z0-9._@-]{3,32}$/;
+const USERNAME = /^(?=.{3,32}$)[A-Za-z0-9._@-]+( [A-Za-z0-9._@-]+)*$/;
 const tooShort = `A senha deve ter entre ${MIN_PASSWORD} e ${MAX_PASSWORD} caracteres.`;
 
 async function activeAdminCount() {
@@ -22,7 +22,7 @@ export async function createUser(_: string | null, form: FormData): Promise<stri
   const name = String(form.get("name") ?? "").trim();
   const password = String(form.get("password") ?? "");
   const role = String(form.get("role") ?? "user");
-  if (!USERNAME.test(username)) return "Usuário: 3 a 32 caracteres (letras maiúsculas/minúsculas, números, . _ - @).";
+  if (!USERNAME.test(username)) return "Usuário: 3 a 32 caracteres (letras maiúsculas/minúsculas, números, . _ - @ e espaço entre palavras).";
   if (!name || name.length > 80) return "Informe o nome.";
   if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) return tooShort;
   if (!(roleValues as readonly string[]).includes(role)) return "Perfil inválido.";
