@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { addGoal, addProLabore, addTransaction, login, updateTransaction } from "@/app/actions";
-import { changeOwnPassword, createUser, resetPassword } from "@/app/user-actions";
+import { changeOwnPassword, createUser, resetPassword, setWatermark } from "@/app/user-actions";
 
 type A = (prev: string | null, form: FormData) => Promise<string | null>;
 
@@ -102,6 +102,14 @@ export function EditTransactionForm({ tx, categories }: {
       <label>Data<input name="date" type="date" required defaultValue={tx.date} /></label>
       <label>Categoria<input name="category" maxLength={60} list="cats" defaultValue={tx.category ?? ""} /></label>
       <datalist id="cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+    </Wrap>
+  );
+}
+export function WatermarkForm({ userId }: { userId: number }) {
+  return (
+    <Wrap action={setWatermark} label="Enviar marca d'água">
+      <input type="hidden" name="userId" value={userId} />
+      <label>Imagem (PNG, JPG ou WebP, até 512 KB)<input name="file" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
     </Wrap>
   );
 }

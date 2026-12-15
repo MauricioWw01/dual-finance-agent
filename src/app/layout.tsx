@@ -5,8 +5,8 @@ import { logout } from "./actions";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Dual Finance Agent",
-  description: "Organize e separe as finanças pessoais (PF) e da empresa (PJ).",
+  title: "MPilot · Seu agente financeiro inteligente",
+  description: "MPilot: seu aplicativo de agente financeiro inteligente. Organize e separe as finanças pessoais (PF) e da empresa (PJ).",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -15,7 +15,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="pt-BR">
       <body>
         <nav>
-          <span className="brand">Dual Finance Agent</span>
+          <Link href="/" className="brand">
+            <img src="/brand/icon.png" alt="" width={28} height={28} />
+            <strong>MPilot</strong>
+            <span className="tagline">Seu aplicativo de agente financeiro inteligente</span>
+          </Link>
           {user && (
             <>
               <Link href="/">Visão geral</Link>
@@ -29,6 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </>
           )}
         </nav>
+        {user && <div className="wm" aria-hidden="true" style={{ backgroundImage: `url(${user.hasWatermark ? `/api/watermark?v=${user.watermarkVersion}` : "/brand/watermark.png"})` }} />}
         <main>{children}</main>
       </body>
     </html>
