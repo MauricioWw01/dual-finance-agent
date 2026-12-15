@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { users, roleValues, type UseMode } from "@/db/schema";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { userIdsWithData } from "@/lib/data";
-import { MAX_WATERMARK_BYTES, detectImage } from "@/lib/image";
+import { MAX_WATERMARK_BYTES, MAX_WATERMARK_LABEL, detectImage } from "@/lib/image";
 import { useModeValues } from "@/lib/view";
 import { MAX_PASSWORD, MIN_PASSWORD, hashPassword, verifyPassword } from "@/lib/password";
 
@@ -22,7 +22,7 @@ async function activeAdminCount() {
 async function readLogo(form: FormData): Promise<null | string | { data: string; mime: string }> {
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return null;
-  if (file.size > MAX_WATERMARK_BYTES) return "Imagem muito grande (máximo 512 KB).";
+  if (file.size > MAX_WATERMARK_BYTES) return `Imagem muito grande (máximo ${MAX_WATERMARK_LABEL}).`;
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mime = detectImage(bytes);
   if (!mime) return "Formato inválido. Use PNG, JPG ou WebP.";

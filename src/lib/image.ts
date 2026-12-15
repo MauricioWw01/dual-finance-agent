@@ -1,5 +1,6 @@
 export type ImageMime = "image/png" | "image/jpeg" | "image/webp";
-export const MAX_WATERMARK_BYTES = 512 * 1024;
+export const MAX_WATERMARK_BYTES = 3 * 1024 * 1024; // abaixo do limite de ~4,5 MB por requisição da Vercel
+export const MAX_WATERMARK_LABEL = "3 MB";
 
 /** Identifica PNG/JPEG/WebP pelos primeiros bytes (não confia no nome nem no tipo informado pelo navegador). */
 export function detectImage(b: Uint8Array): ImageMime | null {
@@ -10,5 +11,5 @@ export function detectImage(b: Uint8Array): ImageMime | null {
 }
 /** Mensagem de erro se a imagem passar do limite; null se estiver ok. Usada no navegador, antes do envio. */
 export function logoSizeError(bytes: number): string | null {
-  return bytes > MAX_WATERMARK_BYTES ? `Imagem muito grande (${Math.round(bytes / 1024)} KB). O máximo é ${MAX_WATERMARK_BYTES / 1024} KB.` : null;
+  return bytes > MAX_WATERMARK_BYTES ? `Imagem muito grande (${Math.round(bytes / 1024)} KB). O máximo é ${MAX_WATERMARK_LABEL}.` : null;
 }
