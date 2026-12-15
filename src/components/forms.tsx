@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { addGoal, addProLabore, addTransaction, login, updateTransaction } from "@/app/actions";
+import { addGoal, addProLabore, addTransaction, login, updateGoal, updateProLabore, updateTransaction } from "@/app/actions";
 import { saveBudget } from "@/app/budget-actions";
 import { ScopeField } from "./scope-field";
 import type { Scope, UseMode } from "@/db/schema";
@@ -109,6 +109,26 @@ export function EditTransactionForm({ tx, categories }: {
       <label>Data<input name="date" type="date" required defaultValue={tx.date} /></label>
       <label>Categoria<input name="category" maxLength={60} list="cats" defaultValue={tx.category ?? ""} /></label>
       <datalist id="cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+    </Wrap>
+  );
+}
+export function EditProLaboreForm({ tx }: { tx: { id: number; amountCents: number; date: string } }) {
+  return (
+    <Wrap action={updateProLabore} label="Salvar alterações">
+      <input type="hidden" name="id" value={tx.id} />
+      <label>Valor (R$)<input name="amount" inputMode="decimal" required defaultValue={(tx.amountCents / 100).toFixed(2).replace(".", ",")} /></label>
+      <label>Data<input name="date" type="date" required defaultValue={tx.date} /></label>
+    </Wrap>
+  );
+}
+export function EditGoalForm({ goal }: { goal: { id: number; name: string; targetCents: number; savedCents: number } }) {
+  const brl = (c: number) => (c / 100).toFixed(2).replace(".", ",");
+  return (
+    <Wrap action={updateGoal} label="Salvar alterações">
+      <input type="hidden" name="id" value={goal.id} />
+      <label>Nome<input name="name" required maxLength={80} defaultValue={goal.name} /></label>
+      <label>Alvo (R$)<input name="target" inputMode="decimal" required defaultValue={brl(goal.targetCents)} /></label>
+      <label>Valor guardado (R$)<input name="saved" inputMode="decimal" required defaultValue={brl(goal.savedCents)} /></label>
     </Wrap>
   );
 }

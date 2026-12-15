@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getTransaction, listCategoryNames } from "@/lib/data";
-import { EditTransactionForm } from "@/components/forms";
+import { EditProLaboreForm, EditTransactionForm } from "@/components/forms";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +17,9 @@ export default async function Editar({ params }: { params: Promise<{ id: string 
       <h1>Editar transação</h1>
       {tx.proLaboreId ? (
         <section className="card">
-          <p>Lançamentos de pró-labore são criados em par (saída PJ e entrada PF) e não podem ser editados aqui. Exclua e registre novamente em Pró-labore.</p>
-          <p><Link href="/transacoes">Voltar</Link></p>
+          <p className="muted">Pró-labore é um par (saída da empresa e entrada pessoal). A alteração de valor e data vale para os dois lados ao mesmo tempo.</p>
+          <EditProLaboreForm tx={tx} />
+          <p style={{ marginTop: ".8rem" }}><Link href="/transacoes">Cancelar</Link></p>
         </section>
       ) : (
         <section className="card">

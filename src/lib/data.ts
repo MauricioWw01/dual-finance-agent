@@ -123,7 +123,11 @@ export async function summary(userId: number) {
 }
 
 export const listGoals = (userId: number) => getDb().select().from(goals).where(eq(goals.userId, userId)).orderBy(desc(goals.id));
-export const listProLabore = (userId: number) => getDb().select().from(proLabore).where(eq(proLabore.userId, userId)).orderBy(desc(proLabore.month));
+export async function getGoal(userId: number, id: number) {
+  const [row] = await getDb().select().from(goals).where(and(eq(goals.userId, userId), eq(goals.id, id))).limit(1);
+  return row ?? null;
+}
+export const listProLabore =(userId: number) => getDb().select().from(proLabore).where(eq(proLabore.userId, userId)).orderBy(desc(proLabore.month));
 export const listAccounts = () => getDb().select().from(accounts).orderBy(accounts.id);
 
 /** Ids de usuários que possuem dados financeiros (não podem ser excluídos, só desativados). */
