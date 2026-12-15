@@ -1,0 +1,90 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, eq, sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import { users, roleValues } from "@/db/schema";
+import { requireAdmin, requireUser } from "@/lib/auth";
+import { MAX_PASSWORD, MIN_PASSWORD, hashPassword, verifyPassword } from "@/lib/password";
+
+const USERNAME = /^[A-Za-z0-9._@-]{3,32}$/;
+const tooShort = `A senha deve ter entre ${MIN_PASSWORD} e ${MAX_PASSWORD} caracteres.`;
+
+async function activeAdminCount() {
+  const [{ n }] = await getDb().select({ n: sql<number>`count(*)::int` }).from(users).where(and(eq(users.role, "admin"), eq(users.active, true)));
+  return n;
+}
+
+export async function createUser(_: string | null, form: FormData): Promise<string | null> {
+  await requireAdmin();
+  const username = String(form.get("username") ?? "").trim();
+  const name = String(form.get("name") ?? "").trim();
+  const password = String(form.get("password") ?? "");
+  const role = String(form.get("role") ?? "user");
+  if (!USERNAME.test(username)) return "Usuário: 3 a 32 caracteres (letras maiúsculas/minúsculas, números, . _ - @).";
+  if (!name || name.length > 80) return "Informe o nome.";
+  if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) return tooShort;
+  if (!(roleValues as readonly string[]).includes(role)) return "Perfil inválido.";
+  const [exists] = await getDb().select({ id: users.id }).from(users).where(sql`lower(${users.username}) = lower(${username})`).limit(1);
+  if (exists) return "Esse usuário já existe.";
+  await getDb().insert(users).values({ username, name, passwordHash: hashPassword(password), role: role as "admin" | "user" });
+  revalidatePath("/usuarios");
+  return null;
+}
+
+export async function resetPassword(_: string | null, form: FormData): Promise<string | null> {
+  await requireAdmin();
+  const id = Number(form.get("id"));
+  const password = String(form.get("password") ?? "");
+  if (!Number.isInteger(id)) return "Usuário inválido.";
+  if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) return tooShort;
+  await getDb().update(users).set({ passwordHash: hashPassword(password) }).where(eq(users.id, id));
+  revalidatePath("/usuarios");
+  return "ok";
+}
+
+export async function toggleActive(form: FormData) {
+  const me = await requireAdmin();
+  const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id === me.id) return; // não desativa a si mesmo
+  const [u] = await getDb().select().from(users).where(eq(users.id, id)).limit(1);
+  if (!u) return;
+  if (u.active && u.role === "admin" && (await activeAdminCount()) <= 1) return;
+  await getDb().update(users).set({ active: !u.active }).where(eq(users.id, id));
+  revalidatePath("/usuarios");
+}
+
+export async function toggleRole(form: FormData) {
+  const me = await requireAdmin();
+  const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id === me.id) return;
+  const [u] = await getDb().select().from(users).where(eq(users.id, id)).limit(1);
+  if (!u) return;
+  if (u.role === "admin" && u.active && (await activeAdminCount()) <= 1) return;
+  await getDb().update(users).set({ role: u.role === "admin" ? "user" : "admin" }).where(eq(users.id, id));
+  revalidatePath("/usuarios");
+}
+
+export async function deleteUser(form: FormData) {
+  const me = await requireAdmin();
+  const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id === me.id) return;
+  const [u] = await getDb().select().from(users).where(eq(users.id, id)).limit(1);
+  if (!u) return;
+  if (u.role === "admin" && u.active && (await activeAdminCount()) <= 1) return;
+  await getDb().delete(users).where(eq(users.id, id));
+  revalidatePath("/usuarios");
+}
+
+export async function changeOwnPassword(_: string | null, form: FormData): Promise<string | null> {
+  const me = await requireUser();
+  const current = String(form.get("current") ?? "");
+  const next = String(form.get("next") ?? "");
+  const confirm = String(form.get("confirm") ?? "");
+  if (next.length < MIN_PASSWORD || next.length > MAX_PASSWORD) return tooShort;
+  if (next !== confirm) return "A confirmação não confere.";
+  const [u] = await getDb().select().from(users).where(eq(users.id, me.id)).limit(1);
+  if (!u || !verifyPassword(current, u.passwordHash)) return "Senha atual incorreta.";
+  await getDb().update(users).set({ passwordHash: hashPassword(next) }).where(eq(users.id, me.id));
+  return "ok";
+}

@@ -6,18 +6,37 @@ import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { goals, proLabore, transactions, scopeValues, kindValues } from "@/db/schema";
+import { goals, proLabore, transactions, users, scopeValues, kindValues } from "@/db/schema";
 import { COOKIE, createToken, safeEqual } from "@/lib/session";
 import { parseMoneyToCents, suggestCategory } from "@/lib/categorize";
 import { categoryId } from "@/lib/data";
+import { hashPassword, verifyPassword } from "@/lib/password";
+import { requireUser } from "@/lib/auth";
 
 export async function login(_: string | null, form: FormData): Promise<string | null> {
+  const username = String(form.get("username") ?? "").trim();
   const pass = String(form.get("password") ?? "");
-  const expected = process.env.APP_PASSWORD;
   const secret = process.env.SESSION_SECRET;
-  if (!expected || !secret) return "Servidor sem APP_PASSWORD/SESSION_SECRET configurados.";
-  if (!safeEqual(pass, expected)) return "Senha incorreta.";
-  (await cookies()).set(COOKIE, await createToken(secret), {
+  if (!secret) return "Servidor sem SESSION_SECRET configurado.";
+  const db = getDb();
+  let userId: number | null = null;
+
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(users);
+  if (n === 0) {
+    // Primeiro acesso: a senha inicial (APP_PASSWORD) cria o administrador com o usuário informado.
+    const initial = process.env.APP_PASSWORD;
+    if (!initial || !username || !safeEqual(pass, initial)) return "Usuário ou senha incorretos.";
+    const [u] = await db.insert(users).values({ username, name: username, passwordHash: hashPassword(pass), role: "admin" }).returning({ id: users.id });
+    userId = u.id;
+  } else {
+    const [u] = await db.select().from(users).where(sql`lower(${users.username}) = lower(${username})`).limit(1);
+    // Executa a verificação mesmo sem usuário, para não revelar quais usuários existem pelo tempo de resposta.
+    const ok = verifyPassword(pass, u?.passwordHash ?? DUMMY_HASH);
+    if (!u || !ok || !u.active) return "Usuário ou senha incorretos.";
+    userId = u.id;
+  }
+
+  (await cookies()).set(COOKIE, await createToken(userId, secret), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -27,11 +46,11 @@ export async function login(_: string | null, form: FormData): Promise<string | 
   redirect("/");
 }
 
-export async function logout() {
-  (await cookies()).delete(COOKIE);
-  redirect("/login");
-}
+const DUMMY_HASH = hashPassword("dummy-password-for-timing");
 
+export async function logout() {
+  redirect("/logout");
+}
 const txSchema = z.object({
   scope: z.enum(scopeValues),
   kind: z.enum(kindValues),
@@ -42,10 +61,11 @@ const txSchema = z.object({
 });
 
 export async function addTransaction(_: string | null, form: FormData): Promise<string | null> {
+  await requireUser();
   const parsed = txSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return "Dados inválidos. Confira descrição, valor e data.";
+  if (!parsed.success) return "Dados invÃ¡lidos. Confira descriÃ§Ã£o, valor e data.";
   const cents = parseMoneyToCents(parsed.data.amount);
-  if (!cents) return "Valor inválido.";
+  if (!cents) return "Valor invÃ¡lido.";
   const { scope, kind, description, date } = parsed.data;
   const catName = parsed.data.category || suggestCategory(description, scope, kind);
   await getDb().insert(transactions).values({
@@ -57,24 +77,26 @@ export async function addTransaction(_: string | null, form: FormData): Promise<
 }
 
 export async function deleteTransaction(form: FormData) {
+  await requireUser();
   const id = Number(form.get("id"));
   if (Number.isInteger(id)) await getDb().delete(transactions).where(eq(transactions.id, id));
   revalidatePath("/", "layout");
 }
 
-/** Pró-labore: saída na PJ + entrada equivalente na PF, vinculadas. */
+/** PrÃ³-labore: saÃ­da na PJ + entrada equivalente na PF, vinculadas. */
 export async function addProLabore(_: string | null, form: FormData): Promise<string | null> {
+  await requireUser();
   const month = String(form.get("month") ?? "");
   const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
-  if (!/^\d{4}-\d{2}$/.test(month) || !cents) return "Informe mês e valor válidos.";
+  if (!/^\d{4}-\d{2}$/.test(month) || !cents) return "Informe mÃªs e valor vÃ¡lidos.";
   const db = getDb();
   const [pl] = await db.insert(proLabore).values({ month, amountCents: cents }).returning({ id: proLabore.id });
   const date = `${month}-05`;
   try {
-    const [outCat, inCat] = await Promise.all([categoryId("Pró-labore", "PJ", "out"), categoryId("Pró-labore", "PF", "in")]);
+    const [outCat, inCat] = await Promise.all([categoryId("PrÃ³-labore", "PJ", "out"), categoryId("PrÃ³-labore", "PF", "in")]);
     await db.batch([
-      db.insert(transactions).values({ scope: "PJ", kind: "out", amountCents: cents, description: `Pró-labore ${month}`, date, categoryId: outCat, proLaboreId: pl.id }),
-      db.insert(transactions).values({ scope: "PF", kind: "in", amountCents: cents, description: `Pró-labore ${month}`, date, categoryId: inCat, proLaboreId: pl.id }),
+      db.insert(transactions).values({ scope: "PJ", kind: "out", amountCents: cents, description: `PrÃ³-labore ${month}`, date, categoryId: outCat, proLaboreId: pl.id }),
+      db.insert(transactions).values({ scope: "PF", kind: "in", amountCents: cents, description: `PrÃ³-labore ${month}`, date, categoryId: inCat, proLaboreId: pl.id }),
     ]);
   } catch (e) {
     await db.delete(proLabore).where(eq(proLabore.id, pl.id));
@@ -85,16 +107,18 @@ export async function addProLabore(_: string | null, form: FormData): Promise<st
 }
 
 export async function addGoal(_: string | null, form: FormData): Promise<string | null> {
+  await requireUser();
   const name = String(form.get("name") ?? "").trim();
   const scope = String(form.get("scope") ?? "");
   const cents = parseMoneyToCents(String(form.get("target") ?? ""));
-  if (!name || !cents || !(scopeValues as readonly string[]).includes(scope)) return "Dados inválidos.";
+  if (!name || !cents || !(scopeValues as readonly string[]).includes(scope)) return "Dados invÃ¡lidos.";
   await getDb().insert(goals).values({ name, scope: scope as "PF" | "PJ", targetCents: cents });
   revalidatePath("/metas");
   return null;
 }
 
 export async function contributeGoal(form: FormData) {
+  await requireUser();
   const id = Number(form.get("id"));
   const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
   if (Number.isInteger(id) && cents) {
@@ -104,6 +128,7 @@ export async function contributeGoal(form: FormData) {
 }
 
 export async function deleteGoal(form: FormData) {
+  await requireUser();
   const id = Number(form.get("id"));
   if (Number.isInteger(id)) await getDb().delete(goals).where(eq(goals.id, id));
   revalidatePath("/metas");

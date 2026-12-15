@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { GoalForm } from "@/components/forms";
 import { formatBRL } from "@/lib/categorize";
 import { listGoals } from "@/lib/data";
@@ -6,6 +7,7 @@ import { contributeGoal, deleteGoal } from "../actions";
 export const dynamic = "force-dynamic";
 
 export default async function Metas() {
+  await requireUser();
   const rows = await listGoals();
   return (
     <>

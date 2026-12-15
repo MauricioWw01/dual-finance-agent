@@ -1,3 +1,4 @@
+import { getCurrentUser } from "@/lib/auth";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { transactions, scopeValues, kindValues } from "@/db/schema";
@@ -7,6 +8,7 @@ import { suggestCategory } from "@/lib/categorize";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  if (!(await getCurrentUser())) return Response.json({ error: "não autenticado" }, { status: 401 });
   const scope = new URL(req.url).searchParams.get("scope");
   const s = scope === "PF" || scope === "PJ" ? scope : undefined;
   return Response.json(await listTransactions({ scope: s }));
@@ -22,8 +24,9 @@ const body = z.object({
 });
 
 export async function POST(req: Request) {
+  if (!(await getCurrentUser())) return Response.json({ error: "não autenticado" }, { status: 401 });
   const parsed = body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "payload inválido" }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: "payload invÃ¡lido" }, { status: 400 });
   const { category, amountCents, ...rest } = parsed.data;
   const name = category || suggestCategory(rest.description, rest.scope, rest.kind);
   const [row] = await getDb()

@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { addGoal, addProLabore, addTransaction, login } from "@/app/actions";
+import { changeOwnPassword, createUser, resetPassword } from "@/app/user-actions";
 
 type A = (prev: string | null, form: FormData) => Promise<string | null>;
 
@@ -10,8 +11,8 @@ function Wrap({ action, children, label }: { action: A; children: React.ReactNod
   return (
     <form action={run} className="row">
       {children}
-      <button disabled={pending}>{pending ? "Salvando…" : label}</button>
-      {err && <p className="err" role="alert" style={{ flexBasis: "100%" }}>{err}</p>}
+      <button disabled={pending}>{pending ? "Salvandoâ€¦" : label}</button>
+      {err === "ok" ? <p className="in" role="status" style={{ flexBasis: "100%" }}>Salvo com sucesso.</p> : err && <p className="err" role="alert" style={{ flexBasis: "100%" }}>{err}</p>}
     </form>
   );
 }
@@ -21,7 +22,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function LoginForm() {
   return (
     <Wrap action={login} label="Entrar">
-      <label>Senha<input name="password" type="password" required autoFocus /></label>
+      <label>Usuário<input name="username" autoComplete="username" required autoFocus /></label>
+      <label>Senha<input name="password" type="password" autoComplete="current-password" required /></label>
     </Wrap>
   );
 }
@@ -30,8 +32,8 @@ export function TransactionForm() {
   return (
     <Wrap action={addTransaction} label="Adicionar">
       <label>Conta<select name="scope"><option value="PF">Pessoal (PF)</option><option value="PJ">Empresa (PJ)</option></select></label>
-      <label>Tipo<select name="kind"><option value="out">Saída</option><option value="in">Entrada</option></select></label>
-      <label>Descrição<input name="description" required maxLength={200} /></label>
+      <label>Tipo<select name="kind"><option value="out">SaÃ­da</option><option value="in">Entrada</option></select></label>
+      <label>DescriÃ§Ã£o<input name="description" required maxLength={200} /></label>
       <label>Valor (R$)<input name="amount" inputMode="decimal" required placeholder="0,00" /></label>
       <label>Data<input name="date" type="date" defaultValue={today()} required /></label>
       <label>Categoria (opcional)<input name="category" maxLength={60} placeholder="auto" /></label>
@@ -41,8 +43,8 @@ export function TransactionForm() {
 
 export function ProLaboreForm() {
   return (
-    <Wrap action={addProLabore} label="Registrar pró-labore">
-      <label>Mês<input name="month" type="month" defaultValue={today().slice(0, 7)} required /></label>
+    <Wrap action={addProLabore} label="Registrar prÃ³-labore">
+      <label>MÃªs<input name="month" type="month" defaultValue={today().slice(0, 7)} required /></label>
       <label>Valor (R$)<input name="amount" inputMode="decimal" required placeholder="0,00" /></label>
     </Wrap>
   );
@@ -54,6 +56,35 @@ export function GoalForm() {
       <label>Nome<input name="name" required maxLength={80} /></label>
       <label>Conta<select name="scope"><option value="PF">PF</option><option value="PJ">PJ</option></select></label>
       <label>Alvo (R$)<input name="target" inputMode="decimal" required placeholder="0,00" /></label>
+    </Wrap>
+  );
+}
+export function CreateUserForm() {
+  return (
+    <Wrap action={createUser} label="Criar usuário">
+      <label>Usuário<input name="username" required minLength={3} maxLength={32} autoComplete="off" /></label>
+      <label>Nome<input name="name" required maxLength={80} /></label>
+      <label>Senha<input name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" /></label>
+      <label>Perfil<select name="role"><option value="user">Usuário</option><option value="admin">Administrador</option></select></label>
+    </Wrap>
+  );
+}
+
+export function ResetPasswordForm({ id }: { id: number }) {
+  return (
+    <Wrap action={resetPassword} label="Trocar senha">
+      <input type="hidden" name="id" value={id} />
+      <input name="password" type="password" placeholder="Nova senha" required minLength={8} maxLength={128} autoComplete="new-password" aria-label="Nova senha" />
+    </Wrap>
+  );
+}
+
+export function ChangeOwnPasswordForm() {
+  return (
+    <Wrap action={changeOwnPassword} label="Alterar senha">
+      <label>Senha atual<input name="current" type="password" required autoComplete="current-password" /></label>
+      <label>Nova senha<input name="next" type="password" required minLength={8} autoComplete="new-password" /></label>
+      <label>Confirmar<input name="confirm" type="password" required minLength={8} autoComplete="new-password" /></label>
     </Wrap>
   );
 }

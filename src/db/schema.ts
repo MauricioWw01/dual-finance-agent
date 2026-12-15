@@ -1,4 +1,5 @@
-import { pgTable, serial, text, integer, date, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { pgTable, serial, text, integer, date, timestamp, uniqueIndex, boolean } from "drizzle-orm/pg-core";
 
 export const scopeValues = ["PF", "PJ"] as const;
 export const kindValues = ["in", "out"] as const;
@@ -51,3 +52,16 @@ export const proLabore = pgTable("pro_labore", {
   amountCents: integer("amount_cents").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const roleValues = ["admin", "user"] as const;
+export type Role = (typeof roleValues)[number];
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  username: text("username").notNull(),
+  name: text("name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").$type<Role>().default("user").notNull(),
+  active: boolean("active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [uniqueIndex("users_username_lower_uq").on(sql`lower(${t.username})`)]);
