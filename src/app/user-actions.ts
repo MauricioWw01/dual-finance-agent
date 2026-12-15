@@ -17,6 +17,17 @@ async function activeAdminCount() {
   return n;
 }
 
+/** Lê e valida a logomarca enviada. null = nenhum arquivo; string = erro; objeto = imagem válida. */
+async function readLogo(form: FormData): Promise<null | string | { data: string; mime: string }> {
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return null;
+  if (file.size > MAX_WATERMARK_BYTES) return "Imagem muito grande (máximo 512 KB).";
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const mime = detectImage(bytes);
+  if (!mime) return "Formato inválido. Use PNG, JPG ou WebP.";
+  return { data: Buffer.from(bytes).toString("base64"), mime };
+}
+
 export async function createUser(_: string | null, form: FormData): Promise<string | null> {
   await requireAdmin();
   const username = String(form.get("username") ?? "").trim();
@@ -27,9 +38,11 @@ export async function createUser(_: string | null, form: FormData): Promise<stri
   if (!name || name.length > 80) return "Informe o nome.";
   if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) return tooShort;
   if (!(roleValues as readonly string[]).includes(role)) return "Perfil inválido.";
+  const logo = await readLogo(form);
+  if (typeof logo === "string") return logo;
   const [exists] = await getDb().select({ id: users.id }).from(users).where(sql`lower(${users.username}) = lower(${username})`).limit(1);
   if (exists) return "Esse usuário já existe.";
-  await getDb().insert(users).values({ username, name, passwordHash: hashPassword(password), role: role as "admin" | "user" });
+  await getDb().insert(users).values({ username, name, passwordHash: hashPassword(password), role: role as "admin" | "user", ...(logo ? { watermarkData: logo.data, watermarkMime: logo.mime, watermarkVersion: 1 } : {}) });
   revalidatePath("/usuarios");
   return null;
 }
@@ -96,15 +109,12 @@ export async function setWatermark(_: string | null, form: FormData): Promise<st
   const me = await requireUser();
   const target = Number(form.get("userId")) || me.id;
   if (target !== me.id && me.role !== "admin") return "Sem permissão.";
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) return "Selecione uma imagem.";
-  if (file.size > MAX_WATERMARK_BYTES) return "Imagem muito grande (máximo 512 KB).";
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const mime = detectImage(bytes);
-  if (!mime) return "Formato inválido. Use PNG, JPG ou WebP.";
+  const logo = await readLogo(form);
+  if (logo === null) return "Selecione uma imagem.";
+  if (typeof logo === "string") return logo;
   const rows = await getDb()
     .update(users)
-    .set({ watermarkData: Buffer.from(bytes).toString("base64"), watermarkMime: mime, watermarkVersion: sql`${users.watermarkVersion} + 1` })
+    .set({ watermarkData: logo.data, watermarkMime: logo.mime, watermarkVersion: sql`${users.watermarkVersion} + 1` })
     .where(eq(users.id, target))
     .returning({ id: users.id });
   if (rows.length === 0) return "Usuário não encontrado.";

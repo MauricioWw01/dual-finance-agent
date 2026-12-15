@@ -64,3 +64,5 @@ nav .tagline { color:var(--muted); font-weight:400; font-size:.8rem; }
 .bstate.ok { color:var(--good); } .bstate.warn { color:#b54708; } .bstate.over { color:var(--bad); }
 .alert { border-left:4px solid #b54708; }
 .alert.over { border-left-color:var(--bad); }
+nav { flex-wrap:wrap; row-gap:.4rem; }
+nav .whoami { max-width:14rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:.2rem .7rem; border:1px solid var(--line); border-radius:999px; background:var(--bg, #f5f7fa); font-weight:600; }

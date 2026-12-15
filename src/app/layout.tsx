@@ -30,6 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/metas">Metas</Link>
               {user.role === "admin" && <Link href="/usuarios">Usuários</Link>}
               <Link href="/conta">Minha conta</Link>
+              <Link href="/conta" className="whoami" title={`Usuário: ${user.username}`}>{user.name}</Link>
               <form action={logout}><button className="link" style={{ color: "inherit" }}>Sair</button></form>
             </>
           )}

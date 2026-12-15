@@ -67,6 +67,7 @@ export function CreateUserForm() {
       <label>Nome<input name="name" required maxLength={80} /></label>
       <label>Senha<input name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" /></label>
       <label>Perfil<select name="role"><option value="user">Usuário</option><option value="admin">Administrador</option></select></label>
+      <label>Logomarca (opcional)<input name="file" type="file" accept="image/png,image/jpeg,image/webp" /></label>
     </Wrap>
   );
 }
