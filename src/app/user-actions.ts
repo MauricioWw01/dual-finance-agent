@@ -6,6 +6,7 @@ import { getDb } from "@/db";
 import { users, roleValues } from "@/db/schema";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { userIdsWithData } from "@/lib/data";
+import { MAX_WATERMARK_BYTES, detectImage } from "@/lib/image";
 import { MAX_PASSWORD, MIN_PASSWORD, hashPassword, verifyPassword } from "@/lib/password";
 
 const USERNAME = /^(?=.{3,32}$)[A-Za-z0-9._@-]+( [A-Za-z0-9._@-]+)*$/;
@@ -89,4 +90,35 @@ export async function changeOwnPassword(_: string | null, form: FormData): Promi
   if (!u || !verifyPassword(current, u.passwordHash)) return "Senha atual incorreta.";
   await getDb().update(users).set({ passwordHash: hashPassword(next) }).where(eq(users.id, me.id));
   return "ok";
+}
+/** Marca d'água: o próprio usuário ou um administrador (para configurar o logo de um cliente). */
+export async function setWatermark(_: string | null, form: FormData): Promise<string | null> {
+  const me = await requireUser();
+  const target = Number(form.get("userId")) || me.id;
+  if (target !== me.id && me.role !== "admin") return "Sem permissão.";
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return "Selecione uma imagem.";
+  if (file.size > MAX_WATERMARK_BYTES) return "Imagem muito grande (máximo 512 KB).";
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const mime = detectImage(bytes);
+  if (!mime) return "Formato inválido. Use PNG, JPG ou WebP.";
+  const rows = await getDb()
+    .update(users)
+    .set({ watermarkData: Buffer.from(bytes).toString("base64"), watermarkMime: mime, watermarkVersion: sql`${users.watermarkVersion} + 1` })
+    .where(eq(users.id, target))
+    .returning({ id: users.id });
+  if (rows.length === 0) return "Usuário não encontrado.";
+  revalidatePath("/", "layout");
+  return "ok";
+}
+
+export async function removeWatermark(form: FormData) {
+  const me = await requireUser();
+  const target = Number(form.get("userId")) || me.id;
+  if (target !== me.id && me.role !== "admin") return;
+  await getDb()
+    .update(users)
+    .set({ watermarkData: null, watermarkMime: null, watermarkVersion: sql`${users.watermarkVersion} + 1` })
+    .where(eq(users.id, target));
+  revalidatePath("/", "layout");
 }
