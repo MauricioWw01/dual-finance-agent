@@ -44,7 +44,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <h1>Visão geral{scope === "PF" ? " · Pessoal" : scope === "PJ" ? " · Empresa" : ""}</h1>
+      <div className="titlebar">
+        <h1>Visão geral{scope === "PF" ? " · Pessoal" : scope === "PJ" ? " · Empresa" : ""}</h1>
+        <Link href="/conta" className="whoami" title={`Usuário: ${me.username}`}>{me.name}</Link>
+      </div>
       <p className="muted">
         {scope === "PF" ? "Suas finanças pessoais." : scope === "PJ" ? "As finanças da empresa." : "Mantenha PF e PJ separadas: o dinheiro da empresa só chega até você como pró-labore."}
       </p>
