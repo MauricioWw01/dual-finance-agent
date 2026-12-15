@@ -1,4 +1,6 @@
 "use client";
+import { ScopeField } from "./scope-field";
+import type { Scope } from "@/db/schema";
 
 import Link from "next/link";
 import { useActionState } from "react";
@@ -6,7 +8,7 @@ import { confirmImport, previewImport } from "@/app/import-actions";
 import { formatBRL } from "@/lib/categorize";
 import type { ImportState, PreviewState } from "@/lib/csv";
 
-export function ImportForm() {
+export function ImportForm({ scope }: { scope?: Scope | null }) {
   const [preview, previewAction, previewing] = useActionState<PreviewState, FormData>(previewImport, null);
   const [result, confirmAction, importing] = useActionState<ImportState, FormData>(confirmImport, null);
   const rows = preview?.rows;
@@ -17,7 +19,7 @@ export function ImportForm() {
       <section className="card">
         <h2>1. Enviar extrato</h2>
         <form action={previewAction} className="row">
-          <label>Conta<select name="scope"><option value="PF">Pessoal (PF)</option><option value="PJ">Empresa (PJ)</option></select></label>
+          <ScopeField scope={scope} />
           <label>Arquivo CSV<input name="file" type="file" accept=".csv,.txt,text/csv" required /></label>
           <button disabled={previewing}>{previewing ? "Lendo…" : "Pré-visualizar"}</button>
           {preview?.error && <p className="err" role="alert" style={{ flexBasis: "100%" }}>{preview.error}</p>}

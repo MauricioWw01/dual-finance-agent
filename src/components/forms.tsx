@@ -3,7 +3,10 @@
 import { useActionState } from "react";
 import { addGoal, addProLabore, addTransaction, login, updateTransaction } from "@/app/actions";
 import { saveBudget } from "@/app/budget-actions";
-import { changeOwnPassword, createUser, resetPassword, setWatermark } from "@/app/user-actions";
+import { ScopeField } from "./scope-field";
+import type { Scope, UseMode } from "@/db/schema";
+import { USE_MODE_LABEL, useModeValues } from "@/lib/view";
+import { changeOwnPassword, setUseMode, createUser, resetPassword, setWatermark } from "@/app/user-actions";
 
 type A = (prev: string | null, form: FormData) => Promise<string | null>;
 
@@ -29,10 +32,10 @@ export function LoginForm() {
   );
 }
 
-export function TransactionForm() {
+export function TransactionForm({ scope }: { scope?: Scope | null }) {
   return (
     <Wrap action={addTransaction} label="Adicionar">
-      <label>Conta<select name="scope"><option value="PF">Pessoal (PF)</option><option value="PJ">Empresa (PJ)</option></select></label>
+      <ScopeField scope={scope} />
       <label>Tipo<select name="kind"><option value="out">Saída</option><option value="in">Entrada</option></select></label>
       <label>Descrição<input name="description" required maxLength={200} /></label>
       <label>Valor (R$)<input name="amount" inputMode="decimal" required placeholder="0,00" /></label>
@@ -51,11 +54,11 @@ export function ProLaboreForm() {
   );
 }
 
-export function GoalForm() {
+export function GoalForm({ scope }: { scope?: Scope | null }) {
   return (
     <Wrap action={addGoal} label="Criar meta">
       <label>Nome<input name="name" required maxLength={80} /></label>
-      <label>Conta<select name="scope"><option value="PF">PF</option><option value="PJ">PJ</option></select></label>
+      <ScopeField scope={scope} short />
       <label>Alvo (R$)<input name="target" inputMode="decimal" required placeholder="0,00" /></label>
     </Wrap>
   );
@@ -67,6 +70,7 @@ export function CreateUserForm() {
       <label>Nome<input name="name" required maxLength={80} /></label>
       <label>Senha<input name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" /></label>
       <label>Perfil<select name="role"><option value="user">Usuário</option><option value="admin">Administrador</option></select></label>
+      <label>Modo de uso<select name="mode" defaultValue="both">{useModeValues.map((m) => <option key={m} value={m}>{USE_MODE_LABEL[m]}</option>)}</select></label>
       <label>Logomarca (opcional)<input name="file" type="file" accept="image/png,image/jpeg,image/webp" /></label>
     </Wrap>
   );
@@ -115,13 +119,20 @@ export function WatermarkForm({ userId }: { userId: number }) {
     </Wrap>
   );
 }
-export function BudgetForm({ categories }: { categories: string[] }) {
+export function BudgetForm({ categories, scope }: { categories: string[]; scope?: Scope | null }) {
   return (
     <Wrap action={saveBudget} label="Salvar orçamento">
-      <label>Conta<select name="scope"><option value="PF">Pessoal (PF)</option><option value="PJ">Empresa (PJ)</option></select></label>
+      <ScopeField scope={scope} />
       <label>Categoria<input name="category" required maxLength={60} list="exp-cats" placeholder="ex.: Alimentação" /></label>
       <datalist id="exp-cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
       <label>Limite mensal (R$)<input name="limit" inputMode="decimal" required placeholder="0,00" /></label>
+    </Wrap>
+  );
+}
+export function UseModeForm({ current }: { current: UseMode }) {
+  return (
+    <Wrap action={setUseMode} label="Salvar modo de uso">
+      <label>Eu quero controlar<select name="mode" defaultValue={current}>{useModeValues.map((m) => <option key={m} value={m}>{USE_MODE_LABEL[m]}</option>)}</select></label>
     </Wrap>
   );
 }

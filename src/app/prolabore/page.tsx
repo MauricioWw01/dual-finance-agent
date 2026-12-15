@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { ProLaboreForm } from "@/components/forms";
 import { formatBRL } from "@/lib/categorize";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ProLabore() {
   const me = await requireUser();
+  if (me.useMode !== "both") redirect("/"); // pró-labore liga a empresa à pessoa: só existe com as duas contas
   const rows = await listProLabore(me.id);
   return (
     <>

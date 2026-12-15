@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "use_mode" text DEFAULT 'both' NOT NULL;
