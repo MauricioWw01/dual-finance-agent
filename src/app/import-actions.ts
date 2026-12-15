@@ -6,9 +6,9 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { transactions, scopeValues, kindValues, type Scope } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { MAX_ROWS, decodeBytes, dupKey, parseStatement, type ImportState, type PreviewState } from "@/lib/csv";
+import { MAX_ROWS, decodeBytes, dupKey, finalCategory, parseStatement, type ImportState, type PreviewState } from "@/lib/csv";
 import { suggestCategory } from "@/lib/categorize";
-import { categoryId } from "@/lib/data";
+import { categoryId, listCategoryNames } from "@/lib/data";
 
 const MAX_BYTES = 1024 * 1024;
 
@@ -40,7 +40,7 @@ export async function previewImport(_: PreviewState, form: FormData): Promise<Pr
     if (left > 0) remaining.set(k, left - 1);
     return { ...r, category: suggestCategory(r.description, scope as Scope, r.kind), duplicate: left > 0 };
   });
-  return { rows, scope: scope as Scope, skipped: parsed.skipped, fileName: file.name };
+  return { rows, scope: scope as Scope, skipped: parsed.skipped, fileName: file.name, categories: await listCategoryNames() };
 }
 
 const payloadSchema = z
@@ -68,14 +68,18 @@ export async function confirmImport(_: ImportState, form: FormData): Promise<Imp
   const parsed = payloadSchema.safeParse(payload);
   if (!parsed.success) return { error: "Dados inválidos. Envie o arquivo novamente." };
   const selected = new Set(form.getAll("sel").map(Number));
-  const chosen = parsed.data.filter((_, i) => selected.has(i));
+  // Categorias editadas na tela de revisão (um campo por linha, na mesma ordem do arquivo).
+  const edited = form.getAll("cat").map(String);
+  if (edited.length === parsed.data.length && edited.some((e) => e.trim().length > 60)) return { error: "Categoria muito longa (máximo 60 caracteres)." };
+  const withCats = parsed.data.map((r, i) => ({ ...r, category: finalCategory(r.category, edited.length === parsed.data.length ? edited[i] : undefined) }));
+  const chosen = withCats.filter((_, i) => selected.has(i));
   if (chosen.length === 0) return { error: "Nenhuma transação selecionada." };
 
   const catIds = new Map<string, number>();
   const values = [];
   for (const r of chosen) {
-    const key = `${r.category || "Outros"}|${r.kind}`;
-    if (!catIds.has(key)) catIds.set(key, await categoryId(r.category || "Outros", scope as Scope, r.kind));
+    const key = `${r.category}|${r.kind}`;
+    if (!catIds.has(key)) catIds.set(key, await categoryId(r.category, scope as Scope, r.kind));
     values.push({ userId: me.id, scope: scope as Scope, kind: r.kind, amountCents: r.amountCents, description: r.description, date: r.date, categoryId: catIds.get(key)! });
   }
   const db = getDb();

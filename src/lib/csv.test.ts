@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeBytes, parseAmount, parseDate, parseStatement } from "./csv";
+import { decodeBytes, parseAmount, parseDate, parseStatement, finalCategory } from "./csv";
 
 describe("parseAmount", () => {
   it("entende formatos brasileiros e internacionais", () => {
@@ -54,5 +54,13 @@ describe("parseStatement", () => {
   it("decodifica Windows-1252", () => {
     const bytes = new Uint8Array([0x48, 0x69, 0x73, 0x74, 0xf3, 0x72, 0x69, 0x63, 0x6f]); // "Histórico" em latin1
     expect(decodeBytes(bytes.buffer)).toBe("Histórico");
+  });
+});
+describe("finalCategory", () => {
+  it("usa a sugerida quando não houve edição", () => expect(finalCategory("Transporte")).toBe("Transporte"));
+  it("usa a digitada, sem espaços sobrando", () => expect(finalCategory("Outros", "  Alimentação   fora ")).toBe("Alimentação fora"));
+  it("campo apagado vira Outros", () => {
+    expect(finalCategory("Transporte", "")).toBe("Outros");
+    expect(finalCategory("Transporte", "   ")).toBe("Outros");
   });
 });
