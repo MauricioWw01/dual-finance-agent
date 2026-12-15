@@ -20,6 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <>
               <Link href="/">Visão geral</Link>
               <Link href="/transacoes">Transações</Link>
+              <Link href="/importar">Importar</Link>
               <Link href="/prolabore">Pró-labore</Link>
               <Link href="/metas">Metas</Link>
               {user.role === "admin" && <Link href="/usuarios">Usuários</Link>}
