@@ -41,6 +41,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const tableMonths = [...new Set(s.monthly.filter((m) => !scope || m.scope === scope).map((m) => m.month))].slice(0, 6);
   const val = (month: string, sc: string, kind: string) => s.monthly.find((m) => m.month === month && m.scope === sc && m.kind === kind)?.total ?? 0;
   const gridCls = showPF && showPJ ? "grid" : "grid one";
+  const chartGridCls = showPF && showPJ ? "grid" : "grid one chartone"; // um gráfico só: tamanho legível dentro do card
 
   return (
     <>
@@ -80,7 +81,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <section className="card">
         <h2>Entradas × saídas · últimos 6 meses</h2>
         <p className="legend"><span><i style={{ background: "var(--c-in)" }} />Entradas</span><span><i style={{ background: "var(--c-out)" }} />Saídas</span></p>
-        <div className={gridCls}>
+        <div className={chartGridCls}>
           {showPF && <MonthlyBars id="pf" title="Pessoal (PF)" data={buildMonthly(s.monthly, months, "PF")} />}
           {showPJ && <MonthlyBars id="pj" title="Empresa (PJ)" data={buildMonthly(s.monthly, months, "PJ")} />}
         </div>
