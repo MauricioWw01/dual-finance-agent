@@ -50,6 +50,13 @@
       "when": 1797398482944,
       "tag": "0006_pretty_squadron_supreme",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797399917278,
+      "tag": "0007_steady_thing",
+      "breakpoints": true
     }
   ]
 }

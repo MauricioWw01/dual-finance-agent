@@ -77,9 +77,9 @@ export function GoalForm({ scope }: { scope?: Scope | null }) {
 export function CreateUserForm() {
   return (
     <Wrap action={createUser} label="Criar usuário">
-      <label>Usuário<input name="username" required minLength={3} maxLength={32} autoComplete="off" /></label>
+      <label>Usuário (sem espaços)<input name="username" required minLength={3} maxLength={32} pattern="[A-Za-z0-9._@\-]+" title="Sem espaços: letras, números, . _ - @" autoComplete="off" /></label>
       <label>Nome<input name="name" required maxLength={80} /></label>
-      <label>Senha<input name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" /></label>
+      <label>Senha (sem espaços)<input name="password" type="password" required minLength={8} maxLength={128} pattern="\S+" title="Sem espaços" autoComplete="new-password" /></label>
       <label>Perfil<select name="role"><option value="user">Usuário</option><option value="admin">Administrador</option></select></label>
       <label>Modo de uso<select name="mode" defaultValue="both">{useModeValues.map((m) => <option key={m} value={m}>{USE_MODE_LABEL[m]}</option>)}</select></label>
       <label>Logomarca (opcional, até 3 MB)<LogoInput /></label>
@@ -91,7 +91,7 @@ export function ResetPasswordForm({ id }: { id: number }) {
   return (
     <Wrap action={resetPassword} label="Trocar senha">
       <input type="hidden" name="id" value={id} />
-      <input name="password" type="password" placeholder="Nova senha" required minLength={8} maxLength={128} autoComplete="new-password" aria-label="Nova senha" />
+      <input name="password" type="password" placeholder="Nova senha" required minLength={8} maxLength={128} pattern="\S+" title="Sem espaços" autoComplete="new-password" aria-label="Nova senha" />
     </Wrap>
   );
 }
@@ -100,8 +100,8 @@ export function ChangeOwnPasswordForm() {
   return (
     <Wrap action={changeOwnPassword} label="Alterar senha">
       <label>Senha atual<input name="current" type="password" required autoComplete="current-password" /></label>
-      <label>Nova senha<input name="next" type="password" required minLength={8} autoComplete="new-password" /></label>
-      <label>Confirmar<input name="confirm" type="password" required minLength={8} autoComplete="new-password" /></label>
+      <label>Nova senha (sem espaços)<input name="next" type="password" required minLength={8} maxLength={128} pattern="\S+" title="Sem espaços" autoComplete="new-password" /></label>
+      <label>Confirmar<input name="confirm" type="password" required minLength={8} maxLength={128} pattern="\S+" title="Sem espaços" autoComplete="new-password" /></label>
     </Wrap>
   );
 }

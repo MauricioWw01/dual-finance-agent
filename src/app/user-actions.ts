@@ -8,10 +8,9 @@ import { requireAdmin, requireUser } from "@/lib/auth";
 import { userIdsWithData } from "@/lib/data";
 import { MAX_WATERMARK_BYTES, MAX_WATERMARK_LABEL, detectImage } from "@/lib/image";
 import { useModeValues } from "@/lib/view";
-import { MAX_PASSWORD, MIN_PASSWORD, hashPassword, verifyPassword } from "@/lib/password";
+import { hashPassword, passwordError, verifyPassword } from "@/lib/password";
+import { USERNAME_ERROR, USERNAME_RE } from "@/lib/validate";
 
-const USERNAME = /^(?=.{3,32}$)[A-Za-z0-9._@-]+( [A-Za-z0-9._@-]+)*$/;
-const tooShort = `A senha deve ter entre ${MIN_PASSWORD} e ${MAX_PASSWORD} caracteres.`;
 
 async function activeAdminCount() {
   const [{ n }] = await getDb().select({ n: sql<number>`count(*)::int` }).from(users).where(and(eq(users.role, "admin"), eq(users.active, true)));
@@ -35,9 +34,10 @@ export async function createUser(_: string | null, form: FormData): Promise<stri
   const name = String(form.get("name") ?? "").trim();
   const password = String(form.get("password") ?? "");
   const role = String(form.get("role") ?? "user");
-  if (!USERNAME.test(username)) return "Usuário: 3 a 32 caracteres (letras maiúsculas/minúsculas, números, . _ - @ e espaço entre palavras).";
+  if (!USERNAME_RE.test(username)) return USERNAME_ERROR;
   if (!name || name.length > 80) return "Informe o nome.";
-  if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) return tooShort;
+  const pwErr = passwordError(password);
+  if (pwErr) return pwErr;
   if (!(roleValues as readonly string[]).includes(role)) return "Perfil inválido.";
   const mode = String(form.get("mode") ?? "both");
   if (!(useModeValues as readonly string[]).includes(mode)) return "Modo de uso inválido.";
@@ -55,7 +55,8 @@ export async function resetPassword(_: string | null, form: FormData): Promise<s
   const id = Number(form.get("id"));
   const password = String(form.get("password") ?? "");
   if (!Number.isInteger(id)) return "Usuário inválido.";
-  if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) return tooShort;
+  const pwErr = passwordError(password);
+  if (pwErr) return pwErr;
   await getDb().update(users).set({ passwordHash: hashPassword(password) }).where(eq(users.id, id));
   revalidatePath("/usuarios");
   return "ok";
@@ -100,7 +101,8 @@ export async function changeOwnPassword(_: string | null, form: FormData): Promi
   const current = String(form.get("current") ?? "");
   const next = String(form.get("next") ?? "");
   const confirm = String(form.get("confirm") ?? "");
-  if (next.length < MIN_PASSWORD || next.length > MAX_PASSWORD) return tooShort;
+  const pwErr = passwordError(next);
+  if (pwErr) return pwErr;
   if (next !== confirm) return "A confirmação não confere.";
   const [u] = await getDb().select().from(users).where(eq(users.id, me.id)).limit(1);
   if (!u || !verifyPassword(current, u.passwordHash)) return "Senha atual incorreta.";

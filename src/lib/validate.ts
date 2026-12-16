@@ -27,4 +27,13 @@ export function companyFeaturesAllowed(mode: UseMode): boolean {
   return mode !== "pf";
 }
 
+/** Usuário de acesso: 3 a 32 caracteres, sem espaços (letras, números, . _ - @). */
+export const USERNAME_RE = /^[A-Za-z0-9._@-]{3,32}$/;
+export const USERNAME_ERROR = "Usuário: 3 a 32 caracteres, sem espaços (letras maiúsculas/minúsculas, números, . _ - @).";
+
+/** No login, espaços digitados no usuário são ignorados (usuários não têm espaço). */
+export function normalizeLoginUsername(s: string): string {
+  return s.replace(/\s+/g, "");
+}
+
 export const MODE_ERROR = "Seu modo de uso não inclui essa conta. Mude o modo em Minha conta, se precisar.";
