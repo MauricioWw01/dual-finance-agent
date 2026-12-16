@@ -16,6 +16,11 @@ describe("analiseRetirada", () => {
     expect(analiseRetirada(100_000, 79_999).status).toBe("ok");
     expect(analiseRetirada(100_000, 80_000)).toMatchObject({ status: "atencao", margemCents: 20_000, percentual: 80 });
   });
+  it("não arredonda para cima: 79,6% é ok e 99,9% ainda não é 100%", () => {
+    expect(analiseRetirada(100_000, 79_600)).toMatchObject({ status: "ok", percentual: 79 });
+    expect(analiseRetirada(100_000, 99_900)).toMatchObject({ status: "atencao", percentual: 99, excessoCents: 0 });
+    expect(analiseRetirada(100_000, 100_040)).toMatchObject({ status: "excedido", percentual: 101 });
+  });
   it("retirar exatamente o resultado ainda não excede", () => {
     expect(analiseRetirada(100_000, 100_000)).toMatchObject({ status: "atencao", margemCents: 0, excessoCents: 0, percentual: 100 });
   });

@@ -1,10 +1,11 @@
 import type { DistributionKind } from "@/db/schema";
+import { pctOf, reached } from "./percent";
 
 export const DISTRIBUTION_CATEGORY = "Distribuição de lucros";
 export const DISTRIBUTION_LABEL: Record<DistributionKind, string> = { advance: "Antecipação", regular: "Distribuição apurada" };
 
-/** Acima deste percentual do resultado já retirado, o app avisa (atenção). */
-export const ATTENTION_RATIO = 0.8;
+/** A partir deste percentual do resultado já retirado, o app avisa (atenção). */
+export const ATTENTION_PERCENT = 80;
 
 export type RetiradaStatus = "ok" | "atencao" | "excedido";
 export type Retirada = {
@@ -13,7 +14,7 @@ export type Retirada = {
   margemCents: number;
   /** Quanto a retirada passa do resultado (0 quando não passa). */
   excessoCents: number;
-  /** Percentual do resultado já retirado, arredondado; null quando não há resultado positivo. */
+  /** Percentual do resultado já retirado (para baixo; para cima só quando passou do resultado); null quando não há resultado positivo. */
   percentual: number | null;
 };
 
@@ -25,8 +26,8 @@ export type Retirada = {
 export function analiseRetirada(resultadoCents: number, retiradoCents: number): Retirada {
   if (retiradoCents <= 0) return { status: "ok", margemCents: Math.max(resultadoCents, 0), excessoCents: 0, percentual: resultadoCents > 0 ? 0 : null };
   if (resultadoCents <= 0) return { status: "excedido", margemCents: 0, excessoCents: retiradoCents, percentual: null };
-  const percentual = Math.round((retiradoCents / resultadoCents) * 100);
+  const percentual = pctOf(retiradoCents, resultadoCents);
   if (retiradoCents > resultadoCents) return { status: "excedido", margemCents: 0, excessoCents: retiradoCents - resultadoCents, percentual };
-  const status: RetiradaStatus = retiradoCents / resultadoCents >= ATTENTION_RATIO ? "atencao" : "ok";
+  const status: RetiradaStatus = reached(retiradoCents, resultadoCents, ATTENTION_PERCENT) ? "atencao" : "ok";
   return { status, margemCents: resultadoCents - retiradoCents, excessoCents: 0, percentual };
 }
