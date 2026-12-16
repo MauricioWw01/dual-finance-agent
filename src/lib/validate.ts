@@ -1,0 +1,30 @@
+import type { Scope, UseMode } from "@/db/schema";
+
+/** Maior valor que cabe em uma coluna integer do banco (em centavos): R$ 21.474.836,47. */
+export const MAX_CENTS = 2_147_483_647;
+export const MAX_MONEY_LABEL = "R$ 21.474.836,47";
+
+/** Data real no formato YYYY-MM-DD (recusa 2026-02-31, 2026-13-01 etc.). */
+export function isValidDate(s: string | null | undefined): s is string {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+/** Mês real no formato YYYY-MM (01 a 12). */
+export function isValidMonth(s: string | null | undefined): s is string {
+  return !!s && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+}
+
+/** Uma conta (PF/PJ) só pode receber lançamentos se o modo de uso do usuário a inclui. */
+export function scopeAllowed(mode: UseMode, scope: Scope): boolean {
+  return mode === "both" || (mode === "pf" && scope === "PF") || (mode === "pj" && scope === "PJ");
+}
+
+/** Pró-labore e distribuição de lucros ligam a empresa à pessoa: não existem para quem usa só a conta pessoal. */
+export function companyFeaturesAllowed(mode: UseMode): boolean {
+  return mode !== "pf";
+}
+
+export const MODE_ERROR = "Seu modo de uso não inclui essa conta. Mude o modo em Minha conta, se precisar.";

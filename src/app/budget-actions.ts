@@ -8,6 +8,7 @@ import { budgets, scopeValues } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { parseMoneyToCents } from "@/lib/categorize";
 import { categoryId } from "@/lib/data";
+import { MAX_MONEY_LABEL, MODE_ERROR, scopeAllowed } from "@/lib/validate";
 
 const schema = z.object({ scope: z.enum(scopeValues), category: z.string().trim().min(1).max(60), limit: z.string() });
 
@@ -16,8 +17,9 @@ export async function saveBudget(_: string | null, form: FormData): Promise<stri
   const me = await requireUser();
   const parsed = schema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return "Informe conta, categoria e limite.";
+  if (!scopeAllowed(me.useMode, parsed.data.scope)) return MODE_ERROR;
   const cents = parseMoneyToCents(parsed.data.limit);
-  if (!cents) return "Limite inválido.";
+  if (!cents) return `Limite inválido (use até ${MAX_MONEY_LABEL}).`;
   const catId = await categoryId(parsed.data.category, parsed.data.scope, "out");
   await getDb()
     .insert(budgets)
