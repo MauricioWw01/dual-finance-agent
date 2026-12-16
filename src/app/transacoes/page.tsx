@@ -60,7 +60,7 @@ export default async function Transacoes({ searchParams }: { searchParams: Promi
                 <td className={r.kind}>{r.kind === "out" ? "−" : "+"}{formatBRL(r.amountCents)}</td>
                 <td style={{ whiteSpace: "nowrap" }}>
                   <Link href={`/transacoes/${r.id}/editar`}>Editar</Link>
-                  <form action={deleteTransaction} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><button className="link" aria-label="Excluir" title={r.proLaboreId ? "Exclui também o outro lado do pró-labore" : undefined}>Excluir</button></form>
+                  <form action={deleteTransaction} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><button className="link" aria-label="Excluir" title={r.proLaboreId ? "Exclui também o outro lado do pró-labore" : r.profitDistributionId ? "Exclui também o outro lado da retirada de lucro" : undefined}>Excluir</button></form>
                 </td>
               </tr>
             ))}</tbody>

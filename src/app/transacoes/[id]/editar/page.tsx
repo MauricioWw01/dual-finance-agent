@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getTransaction, listCategoryNames } from "@/lib/data";
-import { EditProLaboreForm, EditTransactionForm } from "@/components/forms";
+import { getDistributionKind, getTransaction, listCategoryNames } from "@/lib/data";
+import { EditDistributionForm, EditProLaboreForm, EditTransactionForm } from "@/components/forms";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,13 @@ export default async function Editar({ params }: { params: Promise<{ id: string 
   return (
     <>
       <h1>Editar transação</h1>
-      {tx.proLaboreId ? (
+      {tx.profitDistributionId ? (
+        <section className="card">
+          <p className="muted">A retirada de lucro é um par (saída da empresa e entrada pessoal). A alteração de tipo, valor e data vale para os dois lados ao mesmo tempo. Para regularizar uma antecipação no fechamento do ano, troque o tipo para "Distribuição apurada".</p>
+          <EditDistributionForm tx={tx} kind={(await getDistributionKind(me.id, tx.profitDistributionId)) ?? "advance"} />
+          <p style={{ marginTop: ".8rem" }}><Link href="/transacoes">Cancelar</Link></p>
+        </section>
+      ) : tx.proLaboreId ? (
         <section className="card">
           <p className="muted">Pró-labore é um par (saída da empresa e entrada pessoal). A alteração de valor e data vale para os dois lados ao mesmo tempo.</p>
           <EditProLaboreForm tx={tx} />

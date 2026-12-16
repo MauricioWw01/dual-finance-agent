@@ -43,6 +43,13 @@
       "when": 1797315017420,
       "tag": "0005_abnormal_tana_nile",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797398482944,
+      "tag": "0006_pretty_squadron_supreme",
+      "breakpoints": true
     }
   ]
 }

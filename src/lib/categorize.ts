@@ -55,8 +55,8 @@ export function formatBRL(cents: number): string {
 }
 
 export const DEFAULT_CATEGORIES: { name: string; scope: Scope; kind: Kind }[] = [
-  ...["Salário", "Pró-labore", "Rendimentos", "Outros"].map((name) => ({ name, scope: "PF" as const, kind: "in" as const })),
+  ...["Salário", "Pró-labore", "Distribuição de lucros", "Rendimentos", "Outros"].map((name) => ({ name, scope: "PF" as const, kind: "in" as const })),
   ...["Moradia", "Alimentação", "Transporte", "Saúde", "Lazer", "Pró-labore", "Outros"].map((name) => ({ name, scope: "PF" as const, kind: "out" as const })),
   ...["Vendas", "Serviços", "Outros"].map((name) => ({ name, scope: "PJ" as const, kind: "in" as const })),
-  ...["Impostos", "Fornecedores", "Marketing", "Ferramentas e software", "Pró-labore", "Outros"].map((name) => ({ name, scope: "PJ" as const, kind: "out" as const })),
+  ...["Impostos", "Fornecedores", "Marketing", "Ferramentas e software", "Pró-labore", "Distribuição de lucros", "Outros"].map((name) => ({ name, scope: "PJ" as const, kind: "out" as const })),
 ];
