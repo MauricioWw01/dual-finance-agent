@@ -12,6 +12,7 @@ import { parseMoneyAllowZero, parseMoneyToCents, suggestCategory } from "@/lib/c
 import { categoryId } from "@/lib/data";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { requireUser } from "@/lib/auth";
+import { MAX_CENTS, MAX_MONEY_LABEL, MODE_ERROR, companyFeaturesAllowed, isValidDate, isValidMonth, scopeAllowed } from "@/lib/validate";
 import { DISTRIBUTION_CATEGORY, DISTRIBUTION_LABEL } from "@/lib/distribuicao";
 
 export async function login(_: string | null, form: FormData): Promise<string | null> {
@@ -59,7 +60,7 @@ const txSchema = z.object({
   kind: z.enum(kindValues),
   description: z.string().trim().min(1).max(200),
   amount: z.string(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: z.string().refine(isValidDate),
   category: z.string().trim().max(60).optional(),
 });
 
@@ -68,8 +69,9 @@ export async function addTransaction(_: string | null, form: FormData): Promise<
   const parsed = txSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return "Dados inválidos. Confira descrição, valor e data.";
   const cents = parseMoneyToCents(parsed.data.amount);
-  if (!cents) return "Valor inválido.";
+  if (!cents) return `Valor inválido (use até ${MAX_MONEY_LABEL}).`;
   const { scope, kind, description, date } = parsed.data;
+  if (!scopeAllowed(me.useMode, scope)) return MODE_ERROR;
   const catName = parsed.data.category || suggestCategory(description, scope, kind);
   await getDb().insert(transactions).values({
     userId: me.id, scope, kind, description, date, amountCents: cents,
@@ -86,8 +88,9 @@ export async function updateTransaction(_: string | null, form: FormData): Promi
   const parsed = editSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return "Dados inválidos. Confira descrição, valor e data.";
   const cents = parseMoneyToCents(parsed.data.amount);
-  if (!cents) return "Valor inválido.";
+  if (!cents) return `Valor inválido (use até ${MAX_MONEY_LABEL}).`;
   const { id, scope, kind, description, date } = parsed.data;
+  if (!scopeAllowed(me.useMode, scope)) return MODE_ERROR;
   const catName = parsed.data.category || suggestCategory(description, scope, kind);
   // Lançamentos de pró-labore (ligados à PJ/PF) não são editáveis aqui, para não desalinhar o par.
   const rows = await getDb()
@@ -131,7 +134,7 @@ export async function updateProLabore(_: string | null, form: FormData): Promise
   const id = Number(form.get("id"));
   const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
   const date = String(form.get("date") ?? "");
-  if (!Number.isInteger(id) || !cents || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Informe valor e data válidos.";
+  if (!Number.isInteger(id) || !cents || !isValidDate(date)) return "Informe valor e data válidos.";
   const db = getDb();
   const [tx] = await db.select({ pl: transactions.proLaboreId }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
   if (!tx?.pl) return "Pró-labore não encontrado.";
@@ -147,9 +150,10 @@ export async function updateProLabore(_: string | null, form: FormData): Promise
 /** Pró-labore: saída na PJ + entrada equivalente na PF, vinculadas. */
 export async function addProLabore(_: string | null, form: FormData): Promise<string | null> {
   const me = await requireUser();
+  if (!companyFeaturesAllowed(me.useMode)) return MODE_ERROR;
   const month = String(form.get("month") ?? "");
   const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
-  if (!/^\d{4}-\d{2}$/.test(month) || !cents) return "Informe mês e valor válidos.";
+  if (!isValidMonth(month) || !cents) return "Informe mês e valor válidos.";
   const db = getDb();
   const [pl] = await db.insert(proLabore).values({ userId: me.id, month, amountCents: cents }).returning({ id: proLabore.id });
   const date = `${month}-05`;
@@ -167,11 +171,12 @@ export async function addProLabore(_: string | null, form: FormData): Promise<st
   return null;
 }
 
-const distSchema = z.object({ kind: z.enum(["advance", "regular"]), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+const distSchema = z.object({ kind: z.enum(["advance", "regular"]), date: z.string().refine(isValidDate) });
 
 /** Retirada de lucro: saída na PJ + entrada equivalente na PF, vinculadas (antecipação ou distribuição apurada). */
 export async function addDistribution(_: string | null, form: FormData): Promise<string | null> {
   const me = await requireUser();
+  if (!companyFeaturesAllowed(me.useMode)) return MODE_ERROR;
   const parsed = distSchema.safeParse({ kind: form.get("kind"), date: form.get("date") });
   const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
   if (!parsed.success || !cents) return "Informe tipo, valor e data válidos.";
@@ -218,6 +223,7 @@ export async function addGoal(_: string | null, form: FormData): Promise<string 
   const scope = String(form.get("scope") ?? "");
   const cents = parseMoneyToCents(String(form.get("target") ?? ""));
   if (!name || !cents || !(scopeValues as readonly string[]).includes(scope)) return "Dados inválidos.";
+  if (!scopeAllowed(me.useMode, scope as "PF" | "PJ")) return MODE_ERROR;
   await getDb().insert(goals).values({ userId: me.id, name, scope: scope as "PF" | "PJ", targetCents: cents });
   revalidatePath("/metas");
   return null;
@@ -228,7 +234,7 @@ export async function contributeGoal(form: FormData) {
   const id = Number(form.get("id"));
   const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
   if (Number.isInteger(id) && cents) {
-    await getDb().update(goals).set({ savedCents: sql`${goals.savedCents} + ${cents}` }).where(and(eq(goals.id, id), eq(goals.userId, me.id)));
+    await getDb().update(goals).set({ savedCents: sql`least(${goals.savedCents}::bigint + ${cents}, ${MAX_CENTS})::int` }).where(and(eq(goals.id, id), eq(goals.userId, me.id)));
   }
   revalidatePath("/metas");
 }

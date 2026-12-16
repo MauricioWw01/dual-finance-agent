@@ -2,10 +2,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { listTransactions } from "@/lib/data";
 import { buildWorkbook } from "@/lib/export";
 import { parseFilters } from "@/lib/filters";
+import { isValidDate } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(req: Request) {
   const me = await getCurrentUser();
@@ -13,8 +12,9 @@ export async function GET(req: Request) {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const { page: _page, ...filters } = parseFilters(sp);
   void _page;
-  for (const d of [sp.from, sp.to]) if (d && !DATE.test(d)) return Response.json({ error: "data inválida" }, { status: 400 });
+  for (const d of [sp.from, sp.to]) if (d && !isValidDate(d)) return Response.json({ error: "data inválida" }, { status: 400 });
 
+  if (me.useMode !== "both") filters.scope = me.useMode === "pf" ? "PF" : "PJ"; // quem usa uma conta só nunca exporta a outra
   const rows = await listTransactions({ userId: me.id, ...filters, limit: 50000 });  const buf = await buildWorkbook(
     rows.map((r) => ({ date: r.date, scope: r.scope, kind: r.kind, category: r.category, description: r.description, amountCents: r.amountCents })),
   );

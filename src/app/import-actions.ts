@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { transactions, scopeValues, kindValues, type Scope } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { MAX_CENTS, MODE_ERROR, isValidDate, scopeAllowed } from "@/lib/validate";
 import { MAX_ROWS, decodeBytes, dupKey, finalCategory, parseStatement, type ImportState, type PreviewState } from "@/lib/csv";
 import { suggestCategory } from "@/lib/categorize";
 import { categoryId, listCategoryNames } from "@/lib/data";
@@ -17,6 +18,7 @@ export async function previewImport(_: PreviewState, form: FormData): Promise<Pr
   const scope = String(form.get("scope") ?? "");
   const file = form.get("file");
   if (!(scopeValues as readonly string[]).includes(scope)) return { error: "Escolha a conta (PF ou PJ)." };
+  if (!scopeAllowed(me.useMode, scope as Scope)) return { error: MODE_ERROR };
   if (!(file instanceof File) || file.size === 0) return { error: "Selecione um arquivo CSV." };
   if (file.size > MAX_BYTES) return { error: "Arquivo muito grande (máximo 1 MB)." };
 
@@ -46,9 +48,9 @@ export async function previewImport(_: PreviewState, form: FormData): Promise<Pr
 const payloadSchema = z
   .array(
     z.object({
-      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      date: z.string().refine(isValidDate),
       description: z.string().trim().min(1).max(200),
-      amountCents: z.number().int().positive().max(100_000_000_00),
+      amountCents: z.number().int().positive().max(MAX_CENTS),
       kind: z.enum(kindValues),
       category: z.string().trim().max(60),
     }),
@@ -59,6 +61,7 @@ export async function confirmImport(_: ImportState, form: FormData): Promise<Imp
   const me = await requireUser();
   const scope = String(form.get("scope") ?? "");
   if (!(scopeValues as readonly string[]).includes(scope)) return { error: "Conta inválida." };
+  if (!scopeAllowed(me.useMode, scope as Scope)) return { error: MODE_ERROR };
   let payload: unknown;
   try {
     payload = JSON.parse(String(form.get("payload") ?? "[]"));

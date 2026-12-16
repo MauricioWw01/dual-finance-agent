@@ -58,8 +58,8 @@ export async function filteredTotals(opts: Omit<TxFilters, "page"> & { userId: n
   const [r] = await getDb()
     .select({
       count: sql<number>`count(*)::int`,
-      in: sql<number>`coalesce(sum(case when ${transactions.kind} = 'in' then ${transactions.amountCents} end), 0)::int`,
-      out: sql<number>`coalesce(sum(case when ${transactions.kind} = 'out' then ${transactions.amountCents} end), 0)::int`,
+      in: sql<number>`coalesce(sum(case when ${transactions.kind} = 'in' then ${transactions.amountCents} end), 0)::float8`,
+      out: sql<number>`coalesce(sum(case when ${transactions.kind} = 'out' then ${transactions.amountCents} end), 0)::float8`,
     })
     .from(transactions)
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
@@ -99,7 +99,7 @@ export async function summary(userId: number) {
     .select({
       scope: transactions.scope,
       kind: transactions.kind,
-      total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::int`,
+      total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::float8`,
     })
     .from(transactions)
     .where(eq(transactions.userId, userId))
@@ -109,7 +109,7 @@ export async function summary(userId: number) {
       month: sql<string>`to_char(${transactions.date}, 'YYYY-MM')`,
       scope: transactions.scope,
       kind: transactions.kind,
-      total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::int`,
+      total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::float8`,
     })
     .from(transactions)
     .where(eq(transactions.userId, userId))
@@ -143,12 +143,12 @@ export async function distributionYear(userId: number, year: number) {
   const from = `${year}-01-01`, to = `${year}-12-31`;
   const [[pj], [dist]] = await Promise.all([
     db.select({
-      in: sql<number>`coalesce(sum(case when ${transactions.kind} = 'in' then ${transactions.amountCents} else 0 end), 0)::int`,
-      out: sql<number>`coalesce(sum(case when ${transactions.kind} = 'out' and ${transactions.profitDistributionId} is null then ${transactions.amountCents} else 0 end), 0)::int`,
+      in: sql<number>`coalesce(sum(case when ${transactions.kind} = 'in' then ${transactions.amountCents} else 0 end), 0)::float8`,
+      out: sql<number>`coalesce(sum(case when ${transactions.kind} = 'out' and ${transactions.profitDistributionId} is null then ${transactions.amountCents} else 0 end), 0)::float8`,
     }).from(transactions).where(and(eq(transactions.userId, userId), eq(transactions.scope, 'PJ'), gte(transactions.date, from), lte(transactions.date, to))),
     db.select({
-      advance: sql<number>`coalesce(sum(case when ${profitDistribution.kind} = 'advance' then ${profitDistribution.amountCents} else 0 end), 0)::int`,
-      regular: sql<number>`coalesce(sum(case when ${profitDistribution.kind} = 'regular' then ${profitDistribution.amountCents} else 0 end), 0)::int`,
+      advance: sql<number>`coalesce(sum(case when ${profitDistribution.kind} = 'advance' then ${profitDistribution.amountCents} else 0 end), 0)::float8`,
+      regular: sql<number>`coalesce(sum(case when ${profitDistribution.kind} = 'regular' then ${profitDistribution.amountCents} else 0 end), 0)::float8`,
     }).from(profitDistribution).where(and(eq(profitDistribution.userId, userId), gte(profitDistribution.date, from), lte(profitDistribution.date, to))),
   ]);
   return { resultCents: pj.in - pj.out, advanceCents: dist.advance, regularCents: dist.regular, takenCents: dist.advance + dist.regular };
@@ -171,7 +171,7 @@ export async function expensesByCategory(userId: number, month: string, scope?: 
   const rows = await getDb()
     .select({
       name: sql<string>`coalesce(${categories.name}, 'Sem categoria')`,
-      total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::int`,
+      total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::float8`,
     })
     .from(transactions)
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
@@ -197,7 +197,7 @@ export async function budgetStatus(userId: number, month: string) {
     .orderBy(asc(budgets.scope), asc(categories.name));
   if (rows.length === 0) return [];
   const spent = await db
-    .select({ scope: transactions.scope, categoryId: transactions.categoryId, total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::int` })
+    .select({ scope: transactions.scope, categoryId: transactions.categoryId, total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::float8` })
     .from(transactions)
     .where(and(eq(transactions.userId, userId), eq(transactions.kind, "out"), sql`to_char(${transactions.date}, 'YYYY-MM') = ${month}`))
     .groupBy(transactions.scope, transactions.categoryId);

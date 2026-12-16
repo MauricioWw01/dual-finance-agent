@@ -1,11 +1,11 @@
 import type { Kind, Scope } from "@/db/schema";
+import { isValidDate } from "./validate";
 
 export type TxFilters = { scope?: Scope; kind?: Kind; category?: string; q?: string; from?: string; to?: string; page: number };
 export const PAGE_SIZE = 50;
 
 type SP = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Lê e valida os filtros vindos da URL (valores inválidos são ignorados). */
 export function parseFilters(sp: SP): TxFilters {
@@ -16,8 +16,8 @@ export function parseFilters(sp: SP): TxFilters {
     kind: kind === "in" || kind === "out" ? kind : undefined,
     category: first(sp.category)?.slice(0, 60),
     q: first(sp.q)?.slice(0, 100),
-    from: from && DATE.test(from) ? from : undefined,
-    to: to && DATE.test(to) ? to : undefined,
+    from: isValidDate(from) ? from : undefined,
+    to: isValidDate(to) ? to : undefined,
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }

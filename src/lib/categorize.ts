@@ -18,6 +18,8 @@ const RULES: Rule[] = [
   { category: "Lazer", kind: "out", scope: "PF", words: ["cinema", "netflix", "spotify", "viagem", "bar"] },
 ];
 
+import { MAX_CENTS } from "./validate";
+
 function norm(s: string) {
   return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
@@ -39,7 +41,8 @@ export function parseMoneyToCents(input: string): number | null {
   const normalized = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
   const n = Number(normalized);
   if (!Number.isFinite(n) || n <= 0) return null;
-  return Math.round(n * 100);
+  const cents = Math.round(n * 100);
+  return cents > MAX_CENTS ? null : cents; // acima disso não cabe no banco
 }
 
 /** Como parseMoneyToCents, mas aceita zero (ex.: zerar o valor guardado de uma meta). Vazio ou negativo = null. */
