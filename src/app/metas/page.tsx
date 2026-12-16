@@ -4,6 +4,7 @@ import { GoalForm } from "@/components/forms";
 import { formatBRL } from "@/lib/categorize";
 import { listGoals } from "@/lib/data";
 import { getView } from "@/lib/view-server";
+import { pctOf } from "@/lib/percent";
 import { contributeGoal, deleteGoal } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export default async function Metas() {
       <section className="card"><GoalForm scope={scope} /></section>
       {rows.length === 0 && <p className="muted">Nenhuma meta criada.</p>}
       {rows.map((g) => {
-        const pct = Math.min(100, Math.round((g.savedCents / g.targetCents) * 100));
+        const pct = Math.min(100, pctOf(g.savedCents, g.targetCents)); // 100% só quando a meta foi realmente atingida
         return (
           <section key={g.id} className={`card ${g.scope.toLowerCase()}`}>
             <h2>{g.name} <span className={`tag ${g.scope}`}>{g.scope}</span></h2>
