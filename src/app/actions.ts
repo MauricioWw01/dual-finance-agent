@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -12,31 +12,45 @@ import { parseMoneyAllowZero, parseMoneyToCents, suggestCategory } from "@/lib/c
 import { categoryId } from "@/lib/data";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { requireUser } from "@/lib/auth";
-import { MAX_CENTS, MAX_MONEY_LABEL, MODE_ERROR, companyFeaturesAllowed, isValidDate, isValidMonth, scopeAllowed } from "@/lib/validate";
+import { clearLoginFailures, lockedMinutes, recordLoginFailure } from "@/lib/login-throttle";
+import { lockMessage, loginKeys } from "@/lib/throttle";
+import { MAX_CENTS, MAX_MONEY_LABEL, MODE_ERROR, companyFeaturesAllowed, isValidDate, isValidMonth, normalizeLoginUsername, scopeAllowed } from "@/lib/validate";
 import { DISTRIBUTION_CATEGORY, DISTRIBUTION_LABEL } from "@/lib/distribuicao";
 
 export async function login(_: string | null, form: FormData): Promise<string | null> {
-  const username = String(form.get("username") ?? "").trim();
+  const username = normalizeLoginUsername(String(form.get("username") ?? ""));
   const pass = String(form.get("password") ?? "");
   const secret = process.env.SESSION_SECRET;
   if (!secret) return "Servidor sem SESSION_SECRET configurado.";
   const db = getDb();
   let userId: number | null = null;
 
+  // Limite de tentativas: por usuário digitado (existindo ou não) e por IP.
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "desconhecido";
+  const keys = loginKeys(username, ip);
+  const wait = await lockedMinutes(keys);
+  if (wait > 0) return lockMessage(wait);
+  const fail = async () => {
+    const locked = await recordLoginFailure(keys);
+    return locked > 0 ? lockMessage(locked) : "Usuário ou senha incorretos.";
+  };
+
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(users);
   if (n === 0) {
     // Primeiro acesso: a senha inicial (APP_PASSWORD) cria o administrador com o usuário informado.
     const initial = process.env.APP_PASSWORD;
-    if (!initial || !username || !safeEqual(pass, initial)) return "Usuário ou senha incorretos.";
+    if (!initial || !username || !safeEqual(pass, initial)) return fail();
     const [u] = await db.insert(users).values({ username, name: username, passwordHash: hashPassword(pass), role: "admin" }).returning({ id: users.id });
     userId = u.id;
   } else {
     const [u] = await db.select().from(users).where(sql`lower(${users.username}) = lower(${username})`).limit(1);
     // Executa a verificação mesmo sem usuário, para não revelar quais usuários existem pelo tempo de resposta.
     const ok = verifyPassword(pass, u?.passwordHash ?? DUMMY_HASH);
-    if (!u || !ok || !u.active) return "Usuário ou senha incorretos.";
+    if (!u || !ok || !u.active) return fail();
     userId = u.id;
   }
+  if (keys[0].key.startsWith("u:")) await clearLoginFailures(keys[0].key);
 
   (await cookies()).set(COOKIE, await createToken(userId, secret), {
     httpOnly: true,

@@ -70,6 +70,14 @@ export const profitDistribution = pgTable("profit_distribution", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+/** Falhas de login por usuário digitado ("u:...") e por IP ("ip:..."), para limitar tentativas. */
+export const loginAttempt = pgTable("login_attempt", {
+  key: text("key").primaryKey(),
+  failures: integer("failures").notNull(),
+  windowStart: timestamp("window_start").defaultNow().notNull(),
+  lockedUntil: timestamp("locked_until"),
+});
+
 export const roleValues =["admin", "user"] as const;
 export const useModeValues = ["both", "pf", "pj"] as const;
 export type UseMode = (typeof useModeValues)[number];
