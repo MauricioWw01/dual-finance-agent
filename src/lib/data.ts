@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, ilike, lte, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, budgets, categories, goals, proLabore, transactions, type Kind, type Scope } from "@/db/schema";
+import { accounts, budgets, categories, goals, proLabore, profitDistribution, transactions, type Kind, type Scope } from "@/db/schema";
 import { PAGE_SIZE, type TxFilters } from "@/lib/filters";
 
 export async function categoryId(name: string, scope: Scope, kind: Kind) {
@@ -43,6 +43,7 @@ export async function listTransactions(opts: ListOpts) {
       date: transactions.date,
       category: categories.name,
       proLaboreId: transactions.proLaboreId,
+      profitDistributionId: transactions.profitDistributionId,
     })
     .from(transactions)
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
@@ -82,6 +83,7 @@ export async function getTransaction(userId: number, id: number) {
       date: transactions.date,
       category: categories.name,
       proLaboreId: transactions.proLaboreId,
+      profitDistributionId: transactions.profitDistributionId,
     })
     .from(transactions)
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
@@ -128,6 +130,29 @@ export async function getGoal(userId: number, id: number) {
   return row ?? null;
 }
 export const listProLabore =(userId: number) => getDb().select().from(proLabore).where(eq(proLabore.userId, userId)).orderBy(desc(proLabore.month));
+export const listDistributions = (userId: number) => getDb().select().from(profitDistribution).where(eq(profitDistribution.userId, userId)).orderBy(desc(profitDistribution.date), desc(profitDistribution.id));
+
+export async function getDistributionKind(userId: number, id: number) {
+  const [row] = await getDb().select({ kind: profitDistribution.kind }).from(profitDistribution).where(and(eq(profitDistribution.userId, userId), eq(profitDistribution.id, id))).limit(1);
+  return row?.kind ?? null;
+}
+
+/** Resultado da PJ no ano (entradas menos saídas, sem contar as retiradas de lucro) e o total retirado no ano. */
+export async function distributionYear(userId: number, year: number) {
+  const db = getDb();
+  const from = `${year}-01-01`, to = `${year}-12-31`;
+  const [[pj], [dist]] = await Promise.all([
+    db.select({
+      in: sql<number>`coalesce(sum(case when ${transactions.kind} = 'in' then ${transactions.amountCents} else 0 end), 0)::int`,
+      out: sql<number>`coalesce(sum(case when ${transactions.kind} = 'out' and ${transactions.profitDistributionId} is null then ${transactions.amountCents} else 0 end), 0)::int`,
+    }).from(transactions).where(and(eq(transactions.userId, userId), eq(transactions.scope, 'PJ'), gte(transactions.date, from), lte(transactions.date, to))),
+    db.select({
+      advance: sql<number>`coalesce(sum(case when ${profitDistribution.kind} = 'advance' then ${profitDistribution.amountCents} else 0 end), 0)::int`,
+      regular: sql<number>`coalesce(sum(case when ${profitDistribution.kind} = 'regular' then ${profitDistribution.amountCents} else 0 end), 0)::int`,
+    }).from(profitDistribution).where(and(eq(profitDistribution.userId, userId), gte(profitDistribution.date, from), lte(profitDistribution.date, to))),
+  ]);
+  return { resultCents: pj.in - pj.out, advanceCents: dist.advance, regularCents: dist.regular, takenCents: dist.advance + dist.regular };
+}
 export const listAccounts = () => getDb().select().from(accounts).orderBy(accounts.id);
 
 /** Ids de usuários que possuem dados financeiros (não podem ser excluídos, só desativados). */

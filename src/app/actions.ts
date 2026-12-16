@@ -6,12 +6,13 @@ import { revalidatePath } from "next/cache";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { goals, proLabore, transactions, users, scopeValues, kindValues } from "@/db/schema";
+import { goals, proLabore, profitDistribution, transactions, users, scopeValues, kindValues } from "@/db/schema";
 import { COOKIE, createToken, safeEqual } from "@/lib/session";
 import { parseMoneyAllowZero, parseMoneyToCents, suggestCategory } from "@/lib/categorize";
 import { categoryId } from "@/lib/data";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { requireUser } from "@/lib/auth";
+import { DISTRIBUTION_CATEGORY, DISTRIBUTION_LABEL } from "@/lib/distribuicao";
 
 export async function login(_: string | null, form: FormData): Promise<string | null> {
   const username = String(form.get("username") ?? "").trim();
@@ -92,9 +93,9 @@ export async function updateTransaction(_: string | null, form: FormData): Promi
   const rows = await getDb()
     .update(transactions)
     .set({ scope, kind, description, date, amountCents: cents, categoryId: await categoryId(catName, scope, kind) })
-    .where(and(eq(transactions.id, id), eq(transactions.userId, me.id), isNull(transactions.proLaboreId)))
+    .where(and(eq(transactions.id, id), eq(transactions.userId, me.id), isNull(transactions.proLaboreId), isNull(transactions.profitDistributionId)))
     .returning({ id: transactions.id });
-  if (rows.length === 0) return "Transação não encontrada ou não editável (pró-labore).";
+  if (rows.length === 0) return "Transação não encontrada ou não editável (pró-labore ou distribuição de lucro).";
   revalidatePath("/", "layout");
   redirect("/transacoes");
 }
@@ -104,9 +105,15 @@ export async function deleteTransaction(form: FormData) {
   const id = Number(form.get("id"));
   if (!Number.isInteger(id)) return;
   const db = getDb();
-  const [tx] = await db.select({ pl: transactions.proLaboreId }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
+  const [tx] = await db.select({ pl: transactions.proLaboreId, pd: transactions.profitDistributionId }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
   if (!tx) return;
-  if (tx.pl) {
+  if (tx.pd) {
+    // Distribuição de lucro também é um par (saída PJ + entrada PF): excluir um lado exclui o par e o registro.
+    await db.batch([
+      db.delete(transactions).where(and(eq(transactions.profitDistributionId, tx.pd), eq(transactions.userId, me.id))),
+      db.delete(profitDistribution).where(and(eq(profitDistribution.id, tx.pd), eq(profitDistribution.userId, me.id))),
+    ]);
+  } else if (tx.pl) {
     // Pró-labore é um par (saída PJ + entrada PF): excluir um lado exclui o par e o registro do pró-labore.
     await db.batch([
       db.delete(transactions).where(and(eq(transactions.proLaboreId, tx.pl), eq(transactions.userId, me.id))),
@@ -158,6 +165,51 @@ export async function addProLabore(_: string | null, form: FormData): Promise<st
   }
   revalidatePath("/", "layout");
   return null;
+}
+
+const distSchema = z.object({ kind: z.enum(["advance", "regular"]), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+
+/** Retirada de lucro: saída na PJ + entrada equivalente na PF, vinculadas (antecipação ou distribuição apurada). */
+export async function addDistribution(_: string | null, form: FormData): Promise<string | null> {
+  const me = await requireUser();
+  const parsed = distSchema.safeParse({ kind: form.get("kind"), date: form.get("date") });
+  const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
+  if (!parsed.success || !cents) return "Informe tipo, valor e data válidos.";
+  const { kind, date } = parsed.data;
+  const db = getDb();
+  const [pd] = await db.insert(profitDistribution).values({ userId: me.id, kind, amountCents: cents, date }).returning({ id: profitDistribution.id });
+  const description = `${DISTRIBUTION_CATEGORY} (${DISTRIBUTION_LABEL[kind].toLowerCase()})`;
+  try {
+    const [outCat, inCat] = await Promise.all([categoryId(DISTRIBUTION_CATEGORY, "PJ", "out"), categoryId(DISTRIBUTION_CATEGORY, "PF", "in")]);
+    await db.batch([
+      db.insert(transactions).values({ scope: "PJ", kind: "out", userId: me.id, amountCents: cents, description, date, categoryId: outCat, profitDistributionId: pd.id }),
+      db.insert(transactions).values({ scope: "PF", kind: "in", userId: me.id, amountCents: cents, description, date, categoryId: inCat, profitDistributionId: pd.id }),
+    ]);
+  } catch (e) {
+    await db.delete(profitDistribution).where(eq(profitDistribution.id, pd.id));
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return null;
+}
+
+/** Edita uma retirada de lucro (tipo, valor e data): atualiza os dois lados do par e o registro. */
+export async function updateDistribution(_: string | null, form: FormData): Promise<string | null> {
+  const me = await requireUser();
+  const id = Number(form.get("id"));
+  const parsed = distSchema.safeParse({ kind: form.get("kind"), date: form.get("date") });
+  const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
+  if (!Number.isInteger(id) || !parsed.success || !cents) return "Informe tipo, valor e data válidos.";
+  const { kind, date } = parsed.data;
+  const db = getDb();
+  const [tx] = await db.select({ pd: transactions.profitDistributionId }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
+  if (!tx?.pd) return "Distribuição de lucro não encontrada.";
+  await db.batch([
+    db.update(profitDistribution).set({ kind, amountCents: cents, date }).where(and(eq(profitDistribution.id, tx.pd), eq(profitDistribution.userId, me.id))),
+    db.update(transactions).set({ amountCents: cents, date, description: `${DISTRIBUTION_CATEGORY} (${DISTRIBUTION_LABEL[kind].toLowerCase()})` }).where(and(eq(transactions.profitDistributionId, tx.pd), eq(transactions.userId, me.id))),
+  ]);
+  revalidatePath("/", "layout");
+  redirect("/transacoes");
 }
 
 export async function addGoal(_: string | null, form: FormData): Promise<string | null> {

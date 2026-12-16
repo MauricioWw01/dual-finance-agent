@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { addGoal, addProLabore, addTransaction, login, updateGoal, updateProLabore, updateTransaction } from "@/app/actions";
+import { addDistribution, addGoal, addProLabore, addTransaction, login, updateDistribution, updateGoal, updateProLabore, updateTransaction } from "@/app/actions";
 import { saveBudget } from "@/app/budget-actions";
 import { ScopeField } from "./scope-field";
 import type { Scope, UseMode } from "@/db/schema";
@@ -51,6 +51,16 @@ export function ProLaboreForm() {
     <Wrap action={addProLabore} label="Registrar pró-labore">
       <label>Mês<input name="month" type="month" defaultValue={today().slice(0, 7)} required /></label>
       <label>Valor (R$)<input name="amount" inputMode="decimal" required placeholder="0,00" /></label>
+    </Wrap>
+  );
+}
+
+export function DistributionForm() {
+  return (
+    <Wrap action={addDistribution} label="Registrar retirada de lucro">
+      <label>Tipo<select name="kind" defaultValue="advance"><option value="advance">Antecipação (antes de apurar o lucro)</option><option value="regular">Distribuição apurada</option></select></label>
+      <label>Valor (R$)<input name="amount" inputMode="decimal" required placeholder="0,00" /></label>
+      <label>Data<input name="date" type="date" defaultValue={today()} required /></label>
     </Wrap>
   );
 }
@@ -116,6 +126,16 @@ export function EditProLaboreForm({ tx }: { tx: { id: number; amountCents: numbe
   return (
     <Wrap action={updateProLabore} label="Salvar alterações">
       <input type="hidden" name="id" value={tx.id} />
+      <label>Valor (R$)<input name="amount" inputMode="decimal" required defaultValue={(tx.amountCents / 100).toFixed(2).replace(".", ",")} /></label>
+      <label>Data<input name="date" type="date" required defaultValue={tx.date} /></label>
+    </Wrap>
+  );
+}
+export function EditDistributionForm({ tx, kind }: { tx: { id: number; amountCents: number; date: string }; kind: "advance" | "regular" }) {
+  return (
+    <Wrap action={updateDistribution} label="Salvar alterações">
+      <input type="hidden" name="id" value={tx.id} />
+      <label>Tipo<select name="kind" defaultValue={kind}><option value="advance">Antecipação (antes de apurar o lucro)</option><option value="regular">Distribuição apurada</option></select></label>
       <label>Valor (R$)<input name="amount" inputMode="decimal" required defaultValue={(tx.amountCents / 100).toFixed(2).replace(".", ",")} /></label>
       <label>Data<input name="date" type="date" required defaultValue={tx.date} /></label>
     </Wrap>

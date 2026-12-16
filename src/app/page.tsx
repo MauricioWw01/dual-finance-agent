@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { formatBRL } from "@/lib/categorize";
-import { budgetStatus, expensesByCategory, summary } from "@/lib/data";
+import { budgetStatus, distributionYear, expensesByCategory, summary } from "@/lib/data";
+import { analiseRetirada } from "@/lib/distribuicao";
 import { budgetProgress } from "@/lib/budget";
 import Link from "next/link";
 import { buildMonthly, currentMonth, lastMonths, monthLabel, topCategories } from "@/lib/charts";
@@ -34,7 +35,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const mesParam = first(sp.mes);
   const mes = mesParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(mesParam) ? mesParam : now;
 
-  const [s, cats, budgetRows] = await Promise.all([summary(me.id), expensesByCategory(me.id, mes, conta), budgetStatus(me.id, now)]);
+  const year = new Date().getFullYear();
+  const [s, cats, budgetRows, dist] = await Promise.all([summary(me.id), expensesByCategory(me.id, mes, conta), budgetStatus(me.id, now), showPJ ? distributionYear(me.id, year) : null]);
+  const retirada = dist && dist.takenCents > 0 ? analiseRetirada(dist.resultCents, dist.takenCents) : null;
   const budgetItems = budgetRows.filter((b) => !scope || b.scope === scope).map((b) => ({ ...b, ...budgetProgress(b.spentCents, b.limitCents) }));
   const alerts = budgetItems.filter((b) => b.state !== "ok");
   const months = lastMonths(now, 6);
@@ -56,6 +59,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         {showPF && <Panel title="Pessoal (PF)" cls="pf" t={s.PF} />}
         {showPJ && <Panel title="Empresa (PJ)" cls="pj" t={s.PJ} />}
       </div>
+
+      {retirada && retirada.status !== "ok" && dist && (
+        <section className={`card alert${retirada.status === "excedido" ? " over" : ""}`}>
+          <h2>Retiradas de lucro em {year}</h2>
+          <p>
+            {retirada.status === "excedido"
+              ? `Você retirou ${formatBRL(dist.takenCents)}, acima do resultado da empresa no ano (${formatBRL(dist.resultCents)}).`
+              : `Você já retirou ${retirada.percentual}% do resultado da empresa no ano (${formatBRL(dist.takenCents)} de ${formatBRL(dist.resultCents)}).`}{" "}
+            <Link href="/lucros">Ver distribuição de lucros</Link>
+          </p>
+        </section>
+      )}
 
       {budgetItems.length > 0 && (
         <section className={`card alert${alerts.some((a) => a.state === "over") ? " over" : ""}`}>

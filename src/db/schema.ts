@@ -35,6 +35,7 @@ export const transactions = pgTable("transactions", {
   description: text("description").notNull(),
   date: date("date").notNull(),
   proLaboreId: integer("pro_labore_id"),
+  profitDistributionId: integer("profit_distribution_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -56,7 +57,20 @@ export const proLabore = pgTable("pro_labore", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const roleValues = ["admin", "user"] as const;
+export const distributionKindValues = ["advance", "regular"] as const; // antecipação | distribuição apurada
+export type DistributionKind = (typeof distributionKindValues)[number];
+
+/** Retirada de lucro: saída na PJ + entrada na PF, vinculadas por transactions.profit_distribution_id. */
+export const profitDistribution = pgTable("profit_distribution", {
+  userId: integer("user_id").notNull().references(() => users.id),
+  id: serial("id").primaryKey(),
+  kind: text("kind").$type<DistributionKind>().notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  date: date("date").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const roleValues =["admin", "user"] as const;
 export const useModeValues = ["both", "pf", "pj"] as const;
 export type UseMode = (typeof useModeValues)[number];
 export type Role = (typeof roleValues)[number];
