@@ -1,4 +1,5 @@
 import type { Kind, Scope } from "@/db/schema";
+import { MAX_CENTS } from "./validate";
 
 export type ParsedRow = { date: string; description: string; amountCents: number; kind: Kind };
 export type PreviewRow = ParsedRow & { category: string; duplicate: boolean };
@@ -141,7 +142,8 @@ export function parseStatement(text: string): ParseResult {
       if (/^(d|debito|saida|despesa)/.test(t)) signed = -Math.abs(signed);
       else if (/^(c|credito|entrada|receita)/.test(t)) signed = Math.abs(signed);
     }
-    if (!date || !signed) {
+    // valor acima do que o sistema aceita: ignora a linha (senão o lote inteiro seria recusado ao importar)
+    if (!date || !signed || Math.abs(signed) > MAX_CENTS) {
       skipped++;
       continue;
     }

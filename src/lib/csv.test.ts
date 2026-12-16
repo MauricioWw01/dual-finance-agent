@@ -63,4 +63,10 @@ describe("finalCategory", () => {
     expect(finalCategory("Transporte", "")).toBe("Outros");
     expect(finalCategory("Transporte", "   ")).toBe("Outros");
   });
+
+  it("ignora linha com valor acima do limite do sistema (não derruba o lote)", () => {
+    const r = parseStatement("Data;Descrição;Valor\n10/05/2026;NORMAL;-10,00\n10/05/2026;GIGANTE;-30.000.000,00\n10/05/2026;LIMITE;-21.474.836,47\n10/05/2026;UM CENTAVO ACIMA;-21.474.836,48");
+    expect(r.rows.map((x) => x.description)).toEqual(["NORMAL", "LIMITE"]);
+    expect(r.skipped).toBe(2);
+  });
 });

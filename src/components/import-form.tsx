@@ -31,7 +31,7 @@ export function ImportForm({ scope }: { scope?: Scope | null }) {
           <h2>2. Revisar e importar</h2>
           <p className="muted">
             {preview.fileName}: {rows.length} transações para a conta {preview.scope}
-            {preview.skipped ? ` (${preview.skipped} linhas ignoradas: saldos, totais ou vazias)` : ""}. Possíveis duplicadas vêm desmarcadas. Você pode corrigir a categoria de qualquer linha antes de importar.
+            {preview.skipped ? ` (${preview.skipped} linhas ignoradas: saldos, totais, vazias, data inexistente ou valor acima de R$ 21.474.836,47)` : ""}. Possíveis duplicadas vêm desmarcadas. Você pode corrigir a categoria de qualquer linha antes de importar.
           </p>
           <form action={confirmAction}>
             <input type="hidden" name="scope" value={preview.scope} />
