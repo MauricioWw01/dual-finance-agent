@@ -5,16 +5,20 @@ export const MAX_CENTS = 2_147_483_647;
 export const MAX_MONEY_LABEL = "R$ 21.474.836,47";
 
 /** Data real no formato YYYY-MM-DD (recusa 2026-02-31, 2026-13-01 etc.). */
+export const MIN_YEAR = 1990;
+export const MAX_YEAR = 2100;
+
 export function isValidDate(s: string | null | undefined): s is string {
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const [y, m, d] = s.split("-").map(Number);
+  if (y < MIN_YEAR || y > MAX_YEAR) return false; // evita anos digitados errado (0026, 9999)
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
 /** Mês real no formato YYYY-MM (01 a 12). */
 export function isValidMonth(s: string | null | undefined): s is string {
-  return !!s && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+  return !!s && /^\d{4}-(0[1-9]|1[0-2])$/.test(s) && Number(s.slice(0, 4)) >= MIN_YEAR && Number(s.slice(0, 4)) <= MAX_YEAR;
 }
 
 /** Uma conta (PF/PJ) só pode receber lançamentos se o modo de uso do usuário a inclui. */

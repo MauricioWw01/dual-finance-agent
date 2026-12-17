@@ -53,3 +53,15 @@ describe("limite de valor", () => {
     expect(parseMoneyToCents("1.250,90")).toBe(125090);
   });
 });
+
+describe("intervalo de anos", () => {
+  it("recusa anos digitados errado", () => {
+    for (const d of ["0026-12-10", "1900-01-01", "2101-01-01", "9999-12-31"]) expect(isValidDate(d)).toBe(false);
+    for (const m of ["0026-12", "9999-01"]) expect(isValidMonth(m)).toBe(false);
+  });
+  it("aceita os limites", () => {
+    expect(isValidDate("1990-01-01")).toBe(true);
+    expect(isValidDate("2100-12-31")).toBe(true);
+    expect(isValidMonth("2026-12")).toBe(true);
+  });
+});

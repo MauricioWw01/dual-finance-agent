@@ -27,7 +27,7 @@ export default async function Metas() {
             <div className="bar"><i style={{ width: `${pct}%` }} /></div>
             <form action={contributeGoal} className="row" style={{ marginTop: ".6rem" }}>
               <input type="hidden" name="id" value={g.id} />
-              <input name="amount" inputMode="decimal" placeholder="Aporte (R$)" required />
+              <input name="amount" inputMode="decimal" placeholder="Aporte (R$)" aria-label="Aporte (R$)" required />
               <button>Aportar</button>
             </form>
             <div style={{ margin: ".4rem 0 0" }}>
