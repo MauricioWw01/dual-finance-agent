@@ -12,6 +12,8 @@ import { parseMoneyAllowZero, parseMoneyToCents, suggestCategory } from "@/lib/c
 import { categoryId } from "@/lib/data";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { requireUser } from "@/lib/auth";
+import { lockedAmong } from "@/lib/lock-data";
+import { closedMonthError } from "@/lib/lock";
 import { clearLoginFailures, lockedMinutes, recordLoginFailure } from "@/lib/login-throttle";
 import { lockMessage, loginKeys } from "@/lib/throttle";
 import { MAX_CENTS, MAX_MONEY_LABEL, MODE_ERROR, companyFeaturesAllowed, duplicateProLaboreError, isUniqueViolation, isValidDate, isValidMonth, normalizeLoginUsername, scopeAllowed } from "@/lib/validate";
@@ -86,6 +88,8 @@ export async function addTransaction(_: string | null, form: FormData): Promise<
   if (!cents) return `Valor inválido (use até ${MAX_MONEY_LABEL}).`;
   const { scope, kind, description, date } = parsed.data;
   if (!scopeAllowed(me.useMode, scope)) return MODE_ERROR;
+  const lockedAdd = await lockedAmong(me.id, scope, [date]);
+  if (lockedAdd.length) return closedMonthError(lockedAdd);
   const catName = parsed.data.category || suggestCategory(description, scope, kind);
   await getDb().insert(transactions).values({
     userId: me.id, scope, kind, description, date, amountCents: cents,
@@ -105,6 +109,9 @@ export async function updateTransaction(_: string | null, form: FormData): Promi
   if (!cents) return `Valor inválido (use até ${MAX_MONEY_LABEL}).`;
   const { id, scope, kind, description, date } = parsed.data;
   if (!scopeAllowed(me.useMode, scope)) return MODE_ERROR;
+  const [cur] = await getDb().select({ scope: transactions.scope, date: transactions.date }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
+  const lockedUp = [...new Set([...(cur ? await lockedAmong(me.id, cur.scope, [cur.date]) : []), ...(await lockedAmong(me.id, scope, [date]))])].sort();
+  if (lockedUp.length) return closedMonthError(lockedUp);
   const catName = parsed.data.category || suggestCategory(description, scope, kind);
   // Lançamentos de pró-labore (ligados à PJ/PF) não são editáveis aqui, para não desalinhar o par.
   const rows = await getDb()
@@ -122,8 +129,10 @@ export async function deleteTransaction(form: FormData) {
   const id = Number(form.get("id"));
   if (!Number.isInteger(id)) return;
   const db = getDb();
-  const [tx] = await db.select({ pl: transactions.proLaboreId, pd: transactions.profitDistributionId }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
+  const [tx] = await db.select({ pl: transactions.proLaboreId, pd: transactions.profitDistributionId, scope: transactions.scope, date: transactions.date }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
   if (!tx) return;
+  const isPair = tx.pl !== null || tx.pd !== null; // os pares sempre têm um lado na empresa
+  if ((await lockedAmong(me.id, isPair ? "PJ" : tx.scope, [tx.date])).length) redirect(`/transacoes?aviso=mes-fechado&mes=${tx.date.slice(0, 7)}`);
   if (tx.pd) {
     // Distribuição de lucro também é um par (saída PJ + entrada PF): excluir um lado exclui o par e o registro.
     await db.batch([
@@ -150,8 +159,10 @@ export async function updateProLabore(_: string | null, form: FormData): Promise
   const date = String(form.get("date") ?? "");
   if (!Number.isInteger(id) || !cents || !isValidDate(date)) return "Informe valor e data válidos.";
   const db = getDb();
-  const [tx] = await db.select({ pl: transactions.proLaboreId }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
+  const [tx] = await db.select({ pl: transactions.proLaboreId, date: transactions.date }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
   if (!tx?.pl) return "Pró-labore não encontrado.";
+  const lockedPl = await lockedAmong(me.id, "PJ", [tx.date, date]);
+  if (lockedPl.length) return closedMonthError(lockedPl);
   const month = date.slice(0, 7);
   const [dup] = await db.select({ id: proLabore.id }).from(proLabore).where(and(eq(proLabore.userId, me.id), eq(proLabore.month, month), ne(proLabore.id, tx.pl))).limit(1);
   if (dup) return duplicateProLaboreError(month);
@@ -175,6 +186,8 @@ export async function addProLabore(_: string | null, form: FormData): Promise<st
   const month = String(form.get("month") ?? "");
   const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
   if (!isValidMonth(month) || !cents) return "Informe mês e valor válidos.";
+  const lockedNew = await lockedAmong(me.id, "PJ", [`${month}-05`]);
+  if (lockedNew.length) return closedMonthError(lockedNew);
   const db = getDb();
   const [exists] = await db.select({ id: proLabore.id }).from(proLabore).where(and(eq(proLabore.userId, me.id), eq(proLabore.month, month))).limit(1);
   if (exists) return duplicateProLaboreError(month);
@@ -210,6 +223,8 @@ export async function addDistribution(_: string | null, form: FormData): Promise
   const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
   if (!parsed.success || !cents) return "Informe tipo, valor e data válidos.";
   const { kind, date } = parsed.data;
+  const lockedD = await lockedAmong(me.id, "PJ", [date]);
+  if (lockedD.length) return closedMonthError(lockedD);
   const db = getDb();
   const [pd] = await db.insert(profitDistribution).values({ userId: me.id, kind, amountCents: cents, date }).returning({ id: profitDistribution.id });
   const description = `${DISTRIBUTION_CATEGORY} (${DISTRIBUTION_LABEL[kind].toLowerCase()})`;
@@ -236,8 +251,10 @@ export async function updateDistribution(_: string | null, form: FormData): Prom
   if (!Number.isInteger(id) || !parsed.success || !cents) return "Informe tipo, valor e data válidos.";
   const { kind, date } = parsed.data;
   const db = getDb();
-  const [tx] = await db.select({ pd: transactions.profitDistributionId }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
+  const [tx] = await db.select({ pd: transactions.profitDistributionId, date: transactions.date }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
   if (!tx?.pd) return "Distribuição de lucro não encontrada.";
+  const lockedUd = await lockedAmong(me.id, "PJ", [tx.date, date]);
+  if (lockedUd.length) return closedMonthError(lockedUd);
   await db.batch([
     db.update(profitDistribution).set({ kind, amountCents: cents, date }).where(and(eq(profitDistribution.id, tx.pd), eq(profitDistribution.userId, me.id))),
     db.update(transactions).set({ amountCents: cents, date, description: `${DISTRIBUTION_CATEGORY} (${DISTRIBUTION_LABEL[kind].toLowerCase()})` }).where(and(eq(transactions.profitDistributionId, tx.pd), eq(transactions.userId, me.id))),

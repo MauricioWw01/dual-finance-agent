@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, serial, text, integer, date, timestamp, uniqueIndex, boolean } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, bigint, date, timestamp, uniqueIndex, boolean } from "drizzle-orm/pg-core";
 
 export const scopeValues = ["PF", "PJ"] as const;
 export const kindValues = ["in", "out"] as const;
@@ -108,3 +108,18 @@ export const budgets = pgTable(
   },
   (t) => [uniqueIndex("budgets_user_scope_category_uq").on(t.userId, t.scope, t.categoryId)],
 );
+
+export const closingStatusValues = ["OPEN", "CLOSED"] as const;
+export type ClosingStatus = (typeof closingStatusValues)[number];
+
+/** Fechamento mensal da empresa. Mês CLOSED = lançamentos da empresa (PJ) e pares trancados; reabrir volta para OPEN. */
+export const monthlyClosing = pgTable("monthly_closing", {
+  userId: integer("user_id").notNull().references(() => users.id),
+  id: serial("id").primaryKey(),
+  month: text("month").notNull(), // YYYY-MM
+  status: text("status").$type<ClosingStatus>().notNull(),
+  netProfitCents: bigint("net_profit_cents", { mode: "number" }).notNull(), // resultado (estimativa de caixa) no fechamento
+  distributedCents: bigint("distributed_cents", { mode: "number" }).notNull(), // retiradas de lucro do mês no fechamento
+  closedAt: timestamp("closed_at").defaultNow().notNull(),
+  reopenedAt: timestamp("reopened_at"),
+}, (t) => [uniqueIndex("monthly_closing_user_month_uq").on(t.userId, t.month)]);

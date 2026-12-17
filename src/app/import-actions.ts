@@ -6,6 +6,8 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { transactions, scopeValues, kindValues, type Scope } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { lockedAmong } from "@/lib/lock-data";
+import { closedMonthError } from "@/lib/lock";
 import { MAX_CENTS, MODE_ERROR, isValidDate, scopeAllowed } from "@/lib/validate";
 import { MAX_ROWS, decodeBytes, dupKey, finalCategory, parseStatement, type ImportState, type PreviewState } from "@/lib/csv";
 import { suggestCategory } from "@/lib/categorize";
@@ -77,6 +79,8 @@ export async function confirmImport(_: ImportState, form: FormData): Promise<Imp
   const withCats = parsed.data.map((r, i) => ({ ...r, category: finalCategory(r.category, edited.length === parsed.data.length ? edited[i] : undefined) }));
   const chosen = withCats.filter((_, i) => selected.has(i));
   if (chosen.length === 0) return { error: "Nenhuma transação selecionada." };
+  const lockedImp = await lockedAmong(me.id, scope as Scope, chosen.map((r) => r.date));
+  if (lockedImp.length) return { error: `${closedMonthError(lockedImp)} Desmarque os lançamentos desses meses para importar o resto.` };
 
   const catIds = new Map<string, number>();
   const values = [];

@@ -3,10 +3,13 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { formatBRL } from "@/lib/categorize";
 import { currentMonth } from "@/lib/charts";
-import { listProLabore, listTransactions } from "@/lib/data";
-import { DISTRIBUTION_LABEL, analiseRetirada, type Retirada } from "@/lib/distribuicao";
-import { FECH_STEPS, checkPairs, findPendencias, marginPct, parseStep, type FechRow } from "@/lib/fechamento";
-import { buildScopeReport, resolvePeriod } from "@/lib/report";
+import { DISTRIBUTION_LABEL, type Retirada } from "@/lib/distribuicao";
+import { FECH_STEPS, parseStep, type FechRow } from "@/lib/fechamento";
+import { loadFechamento } from "@/lib/fechamento-data";
+import { canCloseMonth } from "@/lib/lock";
+import { closedReserve, getClosing } from "@/lib/lock-data";
+import { closeMonth, reopenMonth } from "../fechamento-actions";
+import { ConfirmButton } from "@/components/confirm-button";
 import { companyFeaturesAllowed, monthBR } from "@/lib/validate";
 import { getView } from "@/lib/view-server";
 import { showProLabore } from "@/lib/view";
@@ -17,6 +20,14 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 const dateBR = (d: string) => d.split("-").reverse().join("/");
 type Mark = "ok" | "warn" | "info";
 const MARK_TEXT: Record<Mark, string> = { ok: "✓", warn: "!", info: "•" };
+const AVISOS: Record<string, { text: string; good: boolean }> = {
+  fechado: { text: "Mês fechado. Os lançamentos da empresa deste mês estão trancados.", good: true },
+  reaberto: { text: "Mês reaberto. Os lançamentos da empresa deste mês podem ser alterados de novo.", good: true },
+  "nao-terminou": { text: "Só é possível concluir um mês depois que ele terminar.", good: false },
+  pares: { text: "Corrija os pares entre empresa e pessoa física (etapa 3) antes de concluir.", good: false },
+  ciencia: { text: "Marque que está ciente dos avisos para concluir o mês.", good: false },
+};
+const dateTimeBR = (d: Date) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(d);
 
 function TxList({ rows }: { rows: FechRow[] }) {
   return (
@@ -48,26 +59,12 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
   if (!showProLabore(view)) redirect("/"); // fechamento é da empresa: não aparece na visão pessoal
   const sp = await searchParams;
   const now = currentMonth();
-  const period = resolvePeriod(first(sp.mes), undefined, now);
-  const mes = period.key;
   const step = parseStep(first(sp.etapa));
-  const yearStart = `${mes.slice(0, 4)}-01-01`;
-
-  const [monthRowsRaw, ytdRowsRaw, labores] = await Promise.all([
-    listTransactions({ userId: me.id, from: period.from, to: period.to, limit: 5000 }),
-    listTransactions({ userId: me.id, scope: "PJ", from: yearStart, to: period.to, limit: 20000 }),
-    listProLabore(me.id),
-  ]);
-  const rows = monthRowsRaw as FechRow[];
-  const pj = buildScopeReport(rows.filter((r) => r.scope === "PJ"));
-  const ytd = buildScopeReport(ytdRowsRaw.filter((r) => r.scope === "PJ"));
-  const pend = findPendencias(rows);
-  const pairs = checkPairs(rows);
-  const laboreMes = labores.find((l) => l.month === mes) ?? null;
-  const retMes = analiseRetirada(pj.resultCents, pj.distributionCents);
-  const retYtd = analiseRetirada(ytd.resultCents, ytd.distributionCents);
+  const { period, mes, rows, pj, pend, pairs, laboreMes, retMes, retYtd, margin } = await loadFechamento(me.id, first(sp.mes));
+  const [closing, reserve] = await Promise.all([getClosing(me.id, mes), closedReserve(me.id, mes)]);
+  const isClosed = closing?.status === "CLOSED";
+  const aviso = first(sp.aviso);
   const distRows = rows.filter((r) => r.scope === "PJ" && r.profitDistributionId !== null);
-  const margin = marginPct(pj.resultCents, pj.inCents);
   const toPF = pj.proLaboreCents + pj.distributionCents;
 
   const marks: Mark[] = [
@@ -75,14 +72,15 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
     laboreMes ? "ok" : "info",
     pairs.total > 0 ? "warn" : "ok",
     retMes.status !== "ok" || retYtd.status !== "ok" ? "warn" : "ok",
-    "info",
+    isClosed ? "ok" : "info",
   ];
   const q = (e: number) => `/fechamento?mes=${mes}&etapa=${e}`;
 
   return (
     <>
-      <h1 className="noprint">Fechamento do mês — {monthBR(mes)}</h1>
-      <p className="muted noprint">Passo a passo para conferir a empresa no mês antes de enviar ao contador. O assistente só mostra e aponta: nada é alterado aqui. Os impostos (DAS, INSS, IRRF) não são calculados pelo app; peça os valores ao seu contador.</p>
+      <h1 className="noprint">Fechamento do mês — {monthBR(mes)}{isClosed && <span className="tag PJ" style={{ marginLeft: ".6rem", fontSize: ".8rem" }}>🔒 Fechado</span>}</h1>
+      {aviso && AVISOS[aviso] && <p className={`noprint ${AVISOS[aviso].good ? "in" : "out"}`} role="status"><strong>{AVISOS[aviso].text}</strong></p>}
+      <p className="muted noprint">Passo a passo para conferir a empresa no mês antes de enviar ao contador. Nas etapas 1 a 4 o assistente só mostra e aponta; o que muda é só concluir e trancar o mês, na etapa 5. Os impostos (DAS, INSS, IRRF) não são calculados pelo app; peça os valores ao seu contador.</p>
 
       <section className="card noprint">
         <form method="get" className="row"><input type="hidden" name="etapa" value={step} /><label>Mês<input name="mes" type="month" defaultValue={mes} /></label><button>Abrir mês</button></form>
@@ -167,11 +165,34 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
               <div className="card"><p className="muted">Resultado e margem</p><p><strong className={pj.resultCents < 0 ? "out" : ""}>{formatBRL(pj.resultCents)}</strong>{margin !== null && <> · {margin}%</>}</p></div>
               <div className="card"><p className="muted">Pró-labore + retiradas (para a pessoa física)</p><p><strong>{formatBRL(toPF)}</strong></p><p className="muted">Pró-labore {formatBRL(pj.proLaboreCents)} · Lucros {formatBRL(pj.distributionCents)}</p></div>
             </div>
+            {reserve.months > 0 && <p><strong>Lucro acumulado disponível nos meses fechados até {monthBR(mes)}:</strong> <span className={reserve.reserveCents < 0 ? "out" : ""}>{formatBRL(reserve.reserveCents)}</span> <span className="muted">(resultado menos retiradas, {reserve.months} {reserve.months === 1 ? "mês fechado" : "meses fechados"})</span></p>}
             <p className="muted">Guias a pagar (DAS, INSS, IRRF): o app ainda não calcula. Peça ao seu contador.</p>
             <h3>Situação das etapas</h3>
             <ul>
               {FECH_STEPS.slice(0, 4).map((name, i) => <li key={name}><Link href={q(i + 1)}>{i + 1}. {name}</Link>: {marks[i] === "ok" ? "✓ ok" : marks[i] === "warn" ? "! precisa de atenção" : "sem registro"}</li>)}
             </ul>
+          </section>
+          <section className="card noprint">
+            <h2>Concluir e trancar o mês</h2>
+            {isClosed && closing ? (
+              <>
+                <p className="in"><strong>🔒 Mês fechado em {dateTimeBR(closing.closedAt)}.</strong> Os lançamentos da empresa de {monthBR(mes)} (inclusive pró-labore e retiradas de lucro) não podem ser criados, editados nem excluídos. A conta pessoal não é afetada.</p>
+                <form action={reopenMonth}><input type="hidden" name="mes" value={mes} /><ConfirmButton message={`Reabrir ${monthBR(mes)}? Os lançamentos da empresa deste mês poderão ser alterados.`}>Reabrir mês</ConfirmButton></form>
+              </>
+            ) : !canCloseMonth(mes, now) ? (
+              <p className="muted">Só dá para concluir e trancar um mês depois que ele terminar.</p>
+            ) : pairs.total > 0 ? (
+              <p className="out"><strong>Corrija os pares entre empresa e pessoa física (etapa 3) antes de concluir.</strong> Depois de fechado, o mês não aceita correções sem reabrir.</p>
+            ) : (
+              <form action={closeMonth}>
+                <input type="hidden" name="mes" value={mes} />
+                <p className="muted">Ao concluir, os lançamentos da empresa deste mês (inclusive pró-labore e retiradas de lucro) ficam trancados para criar, editar e excluir. Você pode reabrir quando precisar.</p>
+                {(pend.total > 0 || retMes.status === "excedido" || retYtd.status === "excedido") && (
+                  <label className="row"><input type="checkbox" name="ack" /> Estou ciente dos avisos deste mês ({[pend.total > 0 && `${pend.total} pendência${pend.total === 1 ? "" : "s"} na etapa 1`, (retMes.status === "excedido" || retYtd.status === "excedido") && "retiradas acima do resultado"].filter(Boolean).join(" e ")}).</label>
+                )}
+                <ConfirmButton message={`Concluir e trancar ${monthBR(mes)}?`}>Concluir e trancar mês</ConfirmButton>
+              </form>
+            )}
           </section>
           <section className="card noprint">
             <h2>Relatório para o contador</h2>
