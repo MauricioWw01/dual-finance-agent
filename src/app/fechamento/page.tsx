@@ -10,6 +10,8 @@ import { canCloseMonth } from "@/lib/lock";
 import { closedReserve, getClosing } from "@/lib/lock-data";
 import { closeMonth, reopenMonth } from "../fechamento-actions";
 import { ConfirmButton } from "@/components/confirm-button";
+import { loadImpostos } from "@/lib/impostos-data";
+import { TAX_REFERENCIAS, vigenciaAviso } from "@/lib/tax-simples";
 import { companyFeaturesAllowed, monthBR } from "@/lib/validate";
 import { getView } from "@/lib/view-server";
 import { showProLabore } from "@/lib/view";
@@ -63,6 +65,7 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
   const { period, mes, rows, pj, pend, pairs, laboreMes, retMes, retYtd, margin } = await loadFechamento(me.id, first(sp.mes));
   const [closing, reserve] = await Promise.all([getClosing(me.id, mes), closedReserve(me.id, mes)]);
   const isClosed = closing?.status === "CLOSED";
+  const imp = step === 5 ? await loadImpostos(me.id, mes, pj.inCents, laboreMes?.amountCents ?? pj.proLaboreCents, first(sp.anexo), first(sp.folha)) : null;
   const aviso = first(sp.aviso);
   const distRows = rows.filter((r) => r.scope === "PJ" && r.profitDistributionId !== null);
   const toPF = pj.proLaboreCents + pj.distributionCents;
@@ -80,7 +83,7 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
     <>
       <h1 className="noprint">Fechamento do mês — {monthBR(mes)}{isClosed && <span className="tag PJ" style={{ marginLeft: ".6rem", fontSize: ".8rem" }}>🔒 Fechado</span>}</h1>
       {aviso && AVISOS[aviso] && <p className={`noprint ${AVISOS[aviso].good ? "in" : "out"}`} role="status"><strong>{AVISOS[aviso].text}</strong></p>}
-      <p className="muted noprint">Passo a passo para conferir a empresa no mês antes de enviar ao contador. Nas etapas 1 a 4 o assistente só mostra e aponta; o que muda é só concluir e trancar o mês, na etapa 5. Os impostos (DAS, INSS, IRRF) não são calculados pelo app; peça os valores ao seu contador.</p>
+      <p className="muted noprint">Passo a passo para conferir a empresa no mês antes de enviar ao contador. Nas etapas 1 a 4 o assistente só mostra e aponta; o que muda é só concluir e trancar o mês, na etapa 5. Na etapa 5 há uma estimativa de DAS, INSS e IRRF (Simples Nacional); ela não substitui a apuração do seu contador.</p>
 
       <section className="card noprint">
         <form method="get" className="row"><input type="hidden" name="etapa" value={step} /><label>Mês<input name="mes" type="month" defaultValue={mes} /></label><button>Abrir mês</button></form>
@@ -114,7 +117,7 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
           {laboreMes ? <p className="in"><strong>✓ Pró-labore de {monthBR(mes)}: {formatBRL(laboreMes.amountCents)}.</strong> Só pode haver um por mês; para corrigir o valor, edite em Transações.</p> : (
             <p>Nenhum pró-labore registrado em {monthBR(mes)}. Se os sócios receberam pró-labore, registre em <Link href="/prolabore">Pró-labore</Link> antes de fechar o mês.</p>
           )}
-          <p className="muted">O app não calcula INSS nem IRRF do pró-labore. Confira esses valores e o Fator R com o seu contador.</p>
+          <p className="muted">Na etapa 5 o app estima o INSS e o IRRF do pró-labore e o Fator R. Confira esses valores com o seu contador.</p>
         </section>
       )}
 
@@ -166,12 +169,12 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
               <div className="card"><p className="muted">Pró-labore + retiradas (para a pessoa física)</p><p><strong>{formatBRL(toPF)}</strong></p><p className="muted">Pró-labore {formatBRL(pj.proLaboreCents)} · Lucros {formatBRL(pj.distributionCents)}</p></div>
             </div>
             {reserve.months > 0 && <p><strong>Lucro acumulado disponível nos meses fechados até {monthBR(mes)}:</strong> <span className={reserve.reserveCents < 0 ? "out" : ""}>{formatBRL(reserve.reserveCents)}</span> <span className="muted">(resultado menos retiradas, {reserve.months} {reserve.months === 1 ? "mês fechado" : "meses fechados"})</span></p>}
-            <p className="muted">Guias a pagar (DAS, INSS, IRRF): o app ainda não calcula. Peça ao seu contador.</p>
             <h3>Situação das etapas</h3>
             <ul>
               {FECH_STEPS.slice(0, 4).map((name, i) => <li key={name}><Link href={q(i + 1)}>{i + 1}. {name}</Link>: {marks[i] === "ok" ? "✓ ok" : marks[i] === "warn" ? "! precisa de atenção" : "sem registro"}</li>)}
             </ul>
           </section>
+          {imp && <ImpostosCard mes={mes} imp={imp} pj={{ inCents: pj.inCents, proLaboreCents: laboreMes?.amountCents ?? pj.proLaboreCents }} />}
           <section className="card noprint">
             <h2>Concluir e trancar o mês</h2>
             {isClosed && closing ? (
@@ -210,5 +213,53 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
         {step < FECH_STEPS.length ? <Link href={q(step + 1)} className="btnlink">Avançar →</Link> : <span />}
       </div>
     </>
+  );
+}
+
+function ImpostosCard({ mes, imp, pj }: { mes: string; imp: Awaited<ReturnType<typeof loadImpostos>>; pj: { inCents: number; proLaboreCents: number } }) {
+  const e = imp.estimativa;
+  const aviso = vigenciaAviso(mes);
+  const pct = (v: number) => `${(v * 100).toFixed(2).replace(".", ",")}%`;
+  return (
+    <section className="card">
+      <h2>Impostos estimados (Simples Nacional)</h2>
+      <p className="out"><strong>Estimativa para conversar com o seu contador. Não é apuração fiscal e não substitui o PGDAS-D, a GPS nem o DARF.</strong></p>
+      {aviso && <p className="out">{aviso}</p>}
+      <form method="get" className="row noprint">
+        <input type="hidden" name="mes" value={mes} />
+        <input type="hidden" name="etapa" value="5" />
+        <label>Anexo<select name="anexo" defaultValue={imp.anexoEscolhido}><option value="auto">Automático (Fator R)</option><option value="III">Anexo III</option><option value="V">Anexo V</option></select></label>
+        <label>Folha de salários dos últimos 12 meses (R$, opcional)<input name="folha" inputMode="decimal" defaultValue={imp.folhaExtraCents ? (imp.folhaExtraCents / 100).toFixed(2).replace(".", ",") : ""} placeholder="0,00" /></label>
+        <button>Recalcular</button>
+      </form>
+      {imp.folhaInvalida && <p className="out">Valor da folha inválido: usei R$ 0,00.</p>}
+      {!e.ok ? (
+        <p className="out"><strong>A receita dos últimos 12 meses ({formatBRL(e.rbt12Cents)}) passa do limite de R$ 4.800.000,00 do Simples Nacional. Fale com o seu contador.</strong></p>
+      ) : (
+        <>
+          <table>
+            <tbody>
+              <tr><td>Receita bruta do mês</td><td>{formatBRL(pj.inCents)}</td></tr>
+              <tr><td>Receita dos 12 meses anteriores{e.rbt12Proporcional ? " (proporcional)" : ""}</td><td>{formatBRL(e.rbt12Cents)}</td></tr>
+              <tr><td>Fator R</td><td>{e.fatorR === null ? "sem receita no período" : pct(e.fatorR)} <span className="muted">(mínimo de 28% para o Anexo III)</span></td></tr>
+              <tr><td>Anexo aplicado</td><td>Anexo {e.anexo}{e.anexoAutomatico ? " (pelo Fator R)" : " (escolhido por você)"}</td></tr>
+              <tr><td>Alíquota efetiva do DAS</td><td>{pct(e.aliquotaEfetiva)}</td></tr>
+              <tr><td><strong>DAS estimado</strong></td><td><strong>{formatBRL(e.dasCents)}</strong></td></tr>
+              <tr><td>INSS do pró-labore (11%) sobre {formatBRL(pj.proLaboreCents)}</td><td>{formatBRL(e.inssCents)}</td></tr>
+              <tr><td>IRRF do pró-labore{e.irrf.redutor > 0 ? ` (já com o redutor de ${formatBRL(e.irrf.redutor)})` : ""}</td><td>{formatBRL(e.irrf.irrfCents)}</td></tr>
+              <tr><td><strong>Total estimado do mês</strong></td><td><strong>{formatBRL(e.totalCents)}</strong></td></tr>
+            </tbody>
+          </table>
+          <ul className="muted">
+            {e.rbt12Proporcional && <li>Menos de 12 meses de histórico no MPilot: a receita dos 12 meses foi estimada pela média dos meses lançados ({imp.mesesAnteriores} {imp.mesesAnteriores === 1 ? "mês" : "meses"}), ou pela receita do mês no primeiro mês.</li>}
+            <li>Folha do Fator R: pró-labore lançado ({formatBRL(imp.proLabore12Cents)}) mais a folha que você informou ({formatBRL(imp.folhaExtraCents)}). Salários e encargos de funcionários só entram se você informar acima.</li>
+            <li>Considera toda a receita da empresa como serviço sujeito ao Anexo III ou V, um único sócio com pró-labore e nenhum dependente. Não calcula ISS fora do DAS, retenções, deduções nem atividades de outros anexos.</li>
+            {e.acimaSublimite && <li><strong>Receita acima de R$ 3.600.000,00: ISS (e ICMS) passam a ser pagos fora do DAS.</strong> O valor acima não cobre isso.</li>}
+            <li>O INSS patronal (20%) não é cobrado no Anexo III nem no V: já está dentro do DAS.</li>
+          </ul>
+        </>
+      )}
+      <p className="muted">Base das regras: {TAX_REFERENCIAS.join(" ")} As regras mudam por lei: o app guarda a data de vigência das tabelas e precisa ser revisado com um contador.</p>
+    </section>
   );
 }
