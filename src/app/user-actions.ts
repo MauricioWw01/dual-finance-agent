@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { COOKIE, SESSION_TTL, createToken } from "@/lib/session";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users, roleValues, type UseMode } from "@/db/schema";
@@ -57,7 +59,7 @@ export async function resetPassword(_: string | null, form: FormData): Promise<s
   if (!Number.isInteger(id)) return "Usuário inválido.";
   const pwErr = passwordError(password);
   if (pwErr) return pwErr;
-  await getDb().update(users).set({ passwordHash: hashPassword(password) }).where(eq(users.id, id));
+  await getDb().update(users).set({ passwordHash: hashPassword(password), sessionsValidFrom: new Date() }).where(eq(users.id, id));
   revalidatePath("/usuarios");
   return "ok";
 }
@@ -106,7 +108,12 @@ export async function changeOwnPassword(_: string | null, form: FormData): Promi
   if (next !== confirm) return "A confirmação não confere.";
   const [u] = await getDb().select().from(users).where(eq(users.id, me.id)).limit(1);
   if (!u || !verifyPassword(current, u.passwordHash)) return "Senha atual incorreta.";
-  await getDb().update(users).set({ passwordHash: hashPassword(next) }).where(eq(users.id, me.id));
+  await getDb().update(users).set({ passwordHash: hashPassword(next), sessionsValidFrom: new Date() }).where(eq(users.id, me.id));
+  // Derruba as outras sessões, mas mantém esta: emite um novo cookie para quem trocou a senha.
+  const secret = process.env.SESSION_SECRET;
+  if (secret) {
+    (await cookies()).set(COOKIE, await createToken(me.id, secret), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_TTL });
+  }
   return "ok";
 }
 /** Marca d'água: o próprio usuário ou um administrador (para configurar o logo de um cliente). */

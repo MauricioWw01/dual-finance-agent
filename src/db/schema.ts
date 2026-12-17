@@ -91,6 +91,8 @@ export const users = pgTable("users", {
   watermarkData: text("watermark_data"), // imagem em base64 (marca d'água do cliente)
   watermarkMime: text("watermark_mime"),
   watermarkVersion: integer("watermark_version").default(0).notNull(),
+  /** Sessões emitidas antes deste instante deixam de valer (troca/redefinição de senha). */
+  sessionsValidFrom: timestamp("sessions_valid_from"),
   role: text("role").$type<Role>().default("user").notNull(),
   useMode: text("use_mode").$type<UseMode>().default("both").notNull(), // o que o cliente controla: pf, pj ou both
   active: boolean("active").default(true).notNull(),
