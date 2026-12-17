@@ -37,3 +37,19 @@ export function normalizeLoginUsername(s: string): string {
 }
 
 export const MODE_ERROR = "Seu modo de uso não inclui essa conta. Mude o modo em Minha conta, se precisar.";
+
+/** Erro de violação de unicidade do Postgres (código 23505), mesmo quando o driver embrulha o erro. */
+export function isUniqueViolation(e: unknown): boolean {
+  const err = e as { code?: string; cause?: { code?: string } } | null;
+  return err?.code === "23505" || err?.cause?.code === "23505";
+}
+
+/** "2026-12" -> "12/2026" */
+export function monthBR(month: string): string {
+  const [y, m] = month.split("-");
+  return `${m}/${y}`;
+}
+
+export function duplicateProLaboreError(month: string): string {
+  return `Já existe pró-labore registrado em ${monthBR(month)}. Para corrigir o valor, edite o existente em Transações.`;
+}

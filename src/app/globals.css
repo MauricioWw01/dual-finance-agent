@@ -100,3 +100,17 @@ nav .viewswitch button.on { background:var(--ink); color:var(--on-ink); }
 .themeopt { display:flex; gap:.5rem; flex-wrap:wrap; }
 .themeopt button { background:transparent; color:var(--ink); border:1px solid var(--line); }
 .themeopt button[aria-pressed="true"] { background:var(--ink); color:var(--on-ink); border-color:var(--ink); }
+
+a.btnlink { display:inline-block; padding:.45rem .9rem; border:1px solid var(--line); border-radius:8px; color:var(--ink); text-decoration:none; font-weight:500; background:var(--card); }
+a.btnlink:hover { border-color:var(--pf); }
+.reporthead { margin-bottom:.6rem; }
+
+@media print {
+  :root, :root[data-theme] { --bg:#fff; --card:#fff; --ink:#000; --muted:#444; --line:#bbb; --field:#fff; color-scheme:light; }
+  nav, .noprint, .wm, .viewswitch, button { display:none !important; }
+  body { background:#fff; color:#000; font-size:12px; }
+  main { max-width:none; padding:0; }
+  .card { break-inside:avoid; border-color:#bbb; }
+  table { break-inside:auto; } tr { break-inside:avoid; }
+  a { color:#000; text-decoration:none; }
+}
