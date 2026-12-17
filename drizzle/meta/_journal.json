@@ -64,6 +64,13 @@
       "when": 1797474805152,
       "tag": "0008_absent_stick",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797475773200,
+      "tag": "0009_optimal_valkyrie",
+      "breakpoints": true
     }
   ]
 }

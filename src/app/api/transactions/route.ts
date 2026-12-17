@@ -1,4 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
+import { lockedAmong } from "@/lib/lock-data";
+import { closedMonthError } from "@/lib/lock";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { transactions, scopeValues, kindValues } from "@/db/schema";
@@ -31,6 +33,8 @@ export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "payload inválido" }, { status: 400 });
   if (!scopeAllowed(me.useMode, parsed.data.scope)) return Response.json({ error: "modo de uso não inclui essa conta" }, { status: 403 });
+  const lockedApi = await lockedAmong(me.id, parsed.data.scope, [parsed.data.date]);
+  if (lockedApi.length) return Response.json({ error: closedMonthError(lockedApi) }, { status: 423 });
   const { category, amountCents, ...rest } = parsed.data;
   const name = category || suggestCategory(rest.description, rest.scope, rest.kind);
   const [row] = await getDb()

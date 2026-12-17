@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, ilike, lte, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, budgets, categories, goals, proLabore, profitDistribution, transactions, type Kind, type Scope } from "@/db/schema";
+import { accounts, budgets, categories, goals, monthlyClosing, proLabore, profitDistribution, transactions, type Kind, type Scope } from "@/db/schema";
 import { PAGE_SIZE, type TxFilters } from "@/lib/filters";
 
 export async function categoryId(name: string, scope: Scope, kind: Kind) {
@@ -158,13 +158,15 @@ export const listAccounts = () => getDb().select().from(accounts).orderBy(accoun
 /** Ids de usuários que possuem dados financeiros (não podem ser excluídos, só desativados). */
 export async function userIdsWithData(): Promise<Set<number>> {
   const db = getDb();
-  const [t, g, p, b] = await Promise.all([
+  const [t, g, p, b, d, c] = await Promise.all([
     db.selectDistinct({ id: transactions.userId }).from(transactions),
     db.selectDistinct({ id: goals.userId }).from(goals),
     db.selectDistinct({ id: proLabore.userId }).from(proLabore),
     db.selectDistinct({ id: budgets.userId }).from(budgets),
+    db.selectDistinct({ id: profitDistribution.userId }).from(profitDistribution),
+    db.selectDistinct({ id: monthlyClosing.userId }).from(monthlyClosing),
   ]);
-  return new Set([...t, ...g, ...p, ...b].map((r) => r.id));
+  return new Set([...t, ...g, ...p, ...b, ...d, ...c].map((r) => r.id));
 }
 /** Despesas (saídas) por categoria em um mês (YYYY-MM), opcionalmente de uma conta. */
 export async function expensesByCategory(userId: number, month: string, scope?: Scope) {

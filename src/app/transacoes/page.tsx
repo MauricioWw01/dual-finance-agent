@@ -6,13 +6,18 @@ import { filteredTotals, listCategoryNames, listTransactions } from "@/lib/data"
 import { PAGE_SIZE, parseFilters, toQuery } from "@/lib/filters";
 import { deleteTransaction } from "../actions";
 import { getView } from "@/lib/view-server";
+import { closedMonthSet } from "@/lib/lock-data";
+import { monthBR } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
 export default async function Transacoes({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireUser();
   const scope = await getView(me.useMode);
-  const f = parseFilters(await searchParams);
+  const sp = await searchParams;
+  const f = parseFilters(sp);
+  const closed = await closedMonthSet(me.id);
+  const avisoMes = (Array.isArray(sp.mes) ? sp.mes[0] : sp.mes) ?? "";
   if (scope) f.scope = scope; // quem vê uma conta só nunca lista a outra
   const { page, ...where } = f;
   const [rows, totals, categories] = await Promise.all([
@@ -26,6 +31,7 @@ export default async function Transacoes({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1>Transações</h1>
+      {sp.aviso === "mes-fechado" && /^\d{4}-\d{2}$/.test(avisoMes) && <p className="out" role="status"><strong>O mês {monthBR(avisoMes)} está fechado: não dá para excluir lançamentos da empresa dele. Reabra em Fechamento para alterar.</strong></p>}
       <section className="card"><TransactionForm scope={scope} /></section>
 
       <section className="card">
@@ -59,8 +65,10 @@ export default async function Transacoes({ searchParams }: { searchParams: Promi
                 <td>{r.category ?? "—"}</td>
                 <td className={r.kind}>{r.kind === "out" ? "−" : "+"}{formatBRL(r.amountCents)}</td>
                 <td style={{ whiteSpace: "nowrap" }}>
+                  {(r.scope === "PJ" || r.proLaboreId !== null || r.profitDistributionId !== null) && closed.has(r.date.slice(0, 7)) ? <span className="muted" title="Mês fechado em Fechamento">🔒 Mês fechado</span> : <>
                   <Link href={`/transacoes/${r.id}/editar`}>Editar</Link>
                   <form action={deleteTransaction} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><button className="link" aria-label="Excluir" title={r.proLaboreId ? "Exclui também o outro lado do pró-labore" : r.profitDistributionId ? "Exclui também o outro lado da retirada de lucro" : undefined}>Excluir</button></form>
+                  </>}
                 </td>
               </tr>
             ))}</tbody>
