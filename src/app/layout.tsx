@@ -40,6 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/importar">Importar</Link>
               {view !== "PF" && <Link href="/prolabore">Pró-labore</Link>}
               {view !== "PF" && <Link href="/lucros">Lucros</Link>}
+              {view !== "PF" && <Link href="/fechamento">Fechamento</Link>}
               <Link href="/relatorios">Relatórios</Link>
               <Link href="/orcamento">Orçamento</Link>
               <Link href="/metas">Metas</Link>
