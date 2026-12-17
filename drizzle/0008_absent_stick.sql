@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "pro_labore_user_month_uq" ON "pro_labore" USING btree ("user_id","month");

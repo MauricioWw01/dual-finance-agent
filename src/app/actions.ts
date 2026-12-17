@@ -3,7 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { goals, proLabore, profitDistribution, transactions, users, scopeValues, kindValues } from "@/db/schema";
@@ -14,7 +14,7 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { requireUser } from "@/lib/auth";
 import { clearLoginFailures, lockedMinutes, recordLoginFailure } from "@/lib/login-throttle";
 import { lockMessage, loginKeys } from "@/lib/throttle";
-import { MAX_CENTS, MAX_MONEY_LABEL, MODE_ERROR, companyFeaturesAllowed, isValidDate, isValidMonth, normalizeLoginUsername, scopeAllowed } from "@/lib/validate";
+import { MAX_CENTS, MAX_MONEY_LABEL, MODE_ERROR, companyFeaturesAllowed, duplicateProLaboreError, isUniqueViolation, isValidDate, isValidMonth, normalizeLoginUsername, scopeAllowed } from "@/lib/validate";
 import { DISTRIBUTION_CATEGORY, DISTRIBUTION_LABEL } from "@/lib/distribuicao";
 
 export async function login(_: string | null, form: FormData): Promise<string | null> {
@@ -153,10 +153,17 @@ export async function updateProLabore(_: string | null, form: FormData): Promise
   const [tx] = await db.select({ pl: transactions.proLaboreId }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, me.id))).limit(1);
   if (!tx?.pl) return "Pró-labore não encontrado.";
   const month = date.slice(0, 7);
-  await db.batch([
+  const [dup] = await db.select({ id: proLabore.id }).from(proLabore).where(and(eq(proLabore.userId, me.id), eq(proLabore.month, month), ne(proLabore.id, tx.pl))).limit(1);
+  if (dup) return duplicateProLaboreError(month);
+  try {
+   await db.batch([
     db.update(proLabore).set({ month, amountCents: cents }).where(and(eq(proLabore.id, tx.pl), eq(proLabore.userId, me.id))),
     db.update(transactions).set({ amountCents: cents, date, description: `Pró-labore ${month}` }).where(and(eq(transactions.proLaboreId, tx.pl), eq(transactions.userId, me.id))),
-  ]);
+   ]);
+  } catch (e) {
+    if (isUniqueViolation(e)) return duplicateProLaboreError(month);
+    throw e;
+  }
   revalidatePath("/", "layout");
   redirect("/transacoes");
 }
@@ -169,7 +176,15 @@ export async function addProLabore(_: string | null, form: FormData): Promise<st
   const cents = parseMoneyToCents(String(form.get("amount") ?? ""));
   if (!isValidMonth(month) || !cents) return "Informe mês e valor válidos.";
   const db = getDb();
-  const [pl] = await db.insert(proLabore).values({ userId: me.id, month, amountCents: cents }).returning({ id: proLabore.id });
+  const [exists] = await db.select({ id: proLabore.id }).from(proLabore).where(and(eq(proLabore.userId, me.id), eq(proLabore.month, month))).limit(1);
+  if (exists) return duplicateProLaboreError(month);
+  let pl: { id: number };
+  try {
+    [pl] = await db.insert(proLabore).values({ userId: me.id, month, amountCents: cents }).returning({ id: proLabore.id });
+  } catch (e) {
+    if (isUniqueViolation(e)) return duplicateProLaboreError(month); // duas requisições ao mesmo tempo
+    throw e;
+  }
   const date = `${month}-05`;
   try {
     const [outCat, inCat] = await Promise.all([categoryId("Pró-labore", "PJ", "out"), categoryId("Pró-labore", "PF", "in")]);

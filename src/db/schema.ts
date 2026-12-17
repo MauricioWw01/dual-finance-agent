@@ -55,7 +55,7 @@ export const proLabore = pgTable("pro_labore", {
   month: text("month").notNull(), // YYYY-MM
   amountCents: integer("amount_cents").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => [uniqueIndex("pro_labore_user_month_uq").on(t.userId, t.month)]); // um pró-labore por mês
 
 export const distributionKindValues = ["advance", "regular"] as const; // antecipação | distribuição apurada
 export type DistributionKind = (typeof distributionKindValues)[number];
