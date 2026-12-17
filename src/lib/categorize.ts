@@ -34,11 +34,15 @@ export function suggestCategory(description: string, scope: Scope, kind: Kind): 
   return "Outros";
 }
 
-/** "1.234,56" | "1234.56" | "12" -> centavos */
+/** "1.234,56" | "1,234.56" | "1.000" (milhar) | "1234.56" | "12" -> centavos. Só dígitos, ponto e vírgula. */
 export function parseMoneyToCents(input: string): number | null {
   const s = input.trim().replace(/[R$\s]/g, "");
-  if (!s) return null;
-  const normalized = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
+  if (!s || !/^[\d.,]+$/.test(s)) return null; // recusa "1e3", "0x10" etc., que o Number() aceitaria
+  const lastComma = s.lastIndexOf(","), lastDot = s.lastIndexOf(".");
+  let normalized = s;
+  if (lastComma >= 0 && lastDot >= 0) normalized = lastComma > lastDot ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, ""); // o último separador é o decimal
+  else if (lastComma >= 0) normalized = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) normalized = s.replace(/\./g, ""); // 1.000 e 1.234.567: milhar pt-BR
   const n = Number(normalized);
   if (!Number.isFinite(n) || n <= 0) return null;
   const cents = Math.round(n * 100);

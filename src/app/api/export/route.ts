@@ -12,6 +12,7 @@ export async function GET(req: Request) {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const { page: _page, ...filters } = parseFilters(sp);
   void _page;
+  if (sp.scope && sp.scope !== "PF" && sp.scope !== "PJ") return Response.json({ error: "conta inválida" }, { status: 400 });
   for (const d of [sp.from, sp.to]) if (d && !isValidDate(d)) return Response.json({ error: "data inválida" }, { status: 400 });
 
   if (me.useMode !== "both") filters.scope = me.useMode === "pf" ? "PF" : "PJ"; // quem usa uma conta só nunca exporta a outra

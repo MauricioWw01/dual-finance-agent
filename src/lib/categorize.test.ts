@@ -44,3 +44,23 @@ describe("parseMoneyToCents", () => {
     expect(formatBRL(123456)).toContain("1.234,56");
   });
 });
+describe("parseMoneyToCents: separadores", () => {
+  it("1.000 e 1.234.567 são milhar (pt-BR), não decimal", () => {
+    expect(parseMoneyToCents("1.000")).toBe(100000);
+    expect(parseMoneyToCents("1.234.567")).toBe(123456700);
+    expect(parseMoneyToCents("10.500")).toBe(1050000);
+  });
+  it("um ponto com 1 ou 2 casas continua decimal", () => {
+    expect(parseMoneyToCents("10.5")).toBe(1050);
+    expect(parseMoneyToCents("1234.56")).toBe(123456);
+    expect(parseMoneyToCents("0.99")).toBe(99);
+  });
+  it("formatos com os dois separadores: o último é o decimal", () => {
+    expect(parseMoneyToCents("1.234,56")).toBe(123456);
+    expect(parseMoneyToCents("1,234.56")).toBe(123456);
+    expect(parseMoneyToCents("R$ 1.000,00")).toBe(100000);
+  });
+  it("recusa notação científica, hexadecimal e lixo", () => {
+    for (const bad of ["1e3", "0x10", "abc", "1.2.3", "--5", "1,2,3x", "∞"]) expect(parseMoneyToCents(bad)).toBeNull();
+  });
+});
